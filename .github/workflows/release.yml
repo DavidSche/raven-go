@@ -1,0 +1,155 @@
+# Release workflow for raven-go
+#
+# 触发方式：
+#   - 推送版本 tag（v1.2.3 等）→ 自动构建发版包并创建 GitHub Release 上传产物
+#   - workflow_dispatch 手动触发 → 需提供 version input
+#
+# 流程（两 job 完整性门禁模式，对齐 raven-console release.yml）：
+#   1. build job：检出 raven-go + 同级依赖仓库（raven-console 前端、
+#      raven-onnxruntime go.mod replace），运行 scripts/build.sh 产出发版
+#      产物到 dist/，上传为 workflow artifact（整个 workflow 仅 contents: read）
+#   2. release job：下载产物 → sha256sum -c 校验 SHA256SUMS（完整性门禁，
+#      任一文件不匹配即 job 中止、不发版）→ 通过后用内置 gh CLI 创建
+#      Release 上传产物（contents: write 仅此 job）
+#
+# 注意：
+#   - CI 运行于 Linux，跨编译 windows/linux 二进制（CGO_ENABLED=0）
+#   - Linux 环境下 Windows 包的 lib/（onnxruntime dll + ffmpeg）无法打包 → 为空目录，
+#     运行库按部署平台另行提供（见 docs/release.md §5）
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "发版版本号（如 1.2.3；tag 触发时自动取 tag）"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: raven-go
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: raven-go
+
+      - uses: actions/checkout@v4
+        with:
+          repository: DavidSche/raven-console
+          path: raven-console
+
+      - uses: actions/checkout@v4
+        with:
+          repository: DavidSche/raven-onnxruntime
+          path: raven-onnxruntime
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: raven-go/go.mod
+          cache-dependency-path: raven-go/go.sum
+          cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: raven-console/package-lock.json
+
+      # 发版前启动门禁：先验证 start.sh/start.ps1 行为（-h / 占用拒绝 /
+      # stub 启动 HTTP 200 + -config 透传，见 scripts/test-start.sh）。
+      # 冒烟失败即中止 build job，release job（needs: build）不发版。
+      - name: Pre-release start script smoke test
+        run: make test-start
+
+      - name: Build release artifacts
+        id: build
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+            if [ -z "$VERSION" ]; then
+              echo "::error::workflow_dispatch 触发时必须提供 version input"
+              exit 1
+            fi
+            case "$VERSION" in
+              *[!0-9A-Za-z._-]*) echo "::error::version 含非法字符（仅允许字母数字 . _ -）"; exit 1 ;;
+            esac
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          echo "Building version: v${VERSION}"
+          bash scripts/build.sh "$VERSION"
+          # 手动输入可能带 v 前缀（v1.2.3），统一归一化为 tag v1.2.3
+          echo "tag=v${VERSION#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      # release job 需要仓库内的发布说明模板（.github/release-notes-template.md）
+      - name: Checkout repository (release notes template)
+        uses: actions/checkout@v4
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-artifacts
+          path: artifacts
+
+      # 完整性门禁：产物经上传/下载往返重新物化后对照 SHA256SUMS 校验，
+      # 任一文件不匹配 sha256sum -c 非零退出（set -euo pipefail），job 中止、不发版。
+      - name: Verify SHA256 checksums
+        run: |
+          set -euo pipefail
+          cd artifacts/dist
+          [ -f SHA256SUMS ] || { echo "::error::SHA256SUMS missing from downloaded artifacts"; exit 1; }
+          sha256sum -c SHA256SUMS
+
+      - name: Create GitHub Release and upload artifacts
+        run: |
+          TAG="${{ needs.build.outputs.tag }}"
+          echo "Creating release: $TAG"
+          # 注意：glob 必须用 artifacts/dist/*.tar.gz —— 分 glob（raven-go-*/raven-go-src-*）
+          # 会互相重叠导致源码包重复上传
+          ls -lh artifacts/dist/*.tar.gz artifacts/dist/SHA256SUMS
+          gh release create "$TAG" \
+            artifacts/dist/*.tar.gz \
+            artifacts/dist/SHA256SUMS \
+            --notes-template "$GITHUB_WORKSPACE/.github/release-notes-template.md" \
+            --title "raven $TAG"

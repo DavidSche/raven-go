@@ -1,0 +1,141 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.fine_tune_yolo_for_football_analytics",
+  "version": "1.0.0",
+  "name": "足球分析方案",
+  "description": "基于目标检测的足球分析，支持球员追踪、速度估算和战术分析，适用于赛事转播和训练评估",
+  "category": "sports",
+  "thumbnail": "/scene-packages/fine_tune_yolo_for_football_analytics/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "比赛摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "FIELD_AREA",
+      "type": "polygon",
+      "name": "球场区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-football",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "player",
+            "ball",
+            "referee"
+          ]
+        }
+      },
+      {
+        "name": "speed_estimator",
+        "enabled": true
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_track": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_player_cluster",
+      "name": "球员聚集告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${FIELD_AREA}"
+        ]
+      },
+      "when": {
+        "fact": "class_count",
+        "operator": "gt",
+        "value": {
+          "class": "player",
+          "threshold": 8
+        }
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "player_cluster",
+            "message": "球员聚集，可能发生冲突",
+            "severity": "warning"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_player_count",
+      "name": "球员计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${FIELD_AREA}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "player",
+          "ball",
+          "referee"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "football_count",
+            "message": "足球目标计数"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.city_land_use_analysis",
+  "version": "1.0.0",
+  "name": "城市土地利用分析方案",
+  "description": "基于目标检测的城市土地利用分析，支持住宅/商业/工业/绿地/道路/水域分类和面积统计，适用于城市规划和环境监测",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/city_land_use_analysis/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "航拍摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "CITY_ZONE",
+      "type": "polygon",
+      "name": "分析区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-landuse",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "residential",
+            "commercial",
+            "industrial",
+            "green_space",
+            "road",
+            "water",
+            "bare_land"
+          ]
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_green_space_loss",
+      "name": "绿地减少告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${CITY_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class_count",
+        "operator": "lt",
+        "value": {
+          "class": "green_space",
+          "threshold": 10
+        }
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "green_space_loss",
+            "message": "绿地面积减少，建议核查城市开发活动",
+            "severity": "warning"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_land_use_stats",
+      "name": "土地利用统计",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${CITY_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "residential",
+          "commercial",
+          "industrial",
+          "green_space",
+          "road",
+          "water",
+          "bare_land"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "land_use_stats",
+            "message": "土地利用分类统计"
+          }
+        }
+      ]
+    }
+  ]
+}

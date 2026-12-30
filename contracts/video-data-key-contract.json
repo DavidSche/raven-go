@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "description": "视频模板 data_key 契约（前后端共享镜像表）。修改必须三方同步：raven-go/internal/scenario/video_forward.go 模板表 ↔ raven-console/src/registry/video-templates/index.tsx 声明 ↔ 本契约文件。CI 交叉校验脚本 scripts/check_video_data_key_contract.py 强制两侧契约一致。",
+  "entries": [
+    { "pkg_id": "com.raven.scene.adas_project", "data_keys": ["detections", "collision_warning", "distance"] },
+    { "pkg_id": "com.raven.scene.assembly_line_inspection", "data_keys": ["detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.athlete_speed_analysis", "data_keys": ["tracks", "speed"] },
+    { "pkg_id": "com.raven.scene.bone_surgery", "data_keys": ["detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.bottle_quality_inspection", "data_keys": ["detections", "class_counts", "anomaly_overlay"] },
+    { "pkg_id": "com.raven.scene.bottle_quality_anomaly_enhanced", "data_keys": ["anomaly_overlay"] },
+    { "pkg_id": "com.raven.scene.breast_cancer_detection_cnn_priyanka", "data_keys": ["detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.cell_segmentation_using_yolo", "data_keys": ["detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.cricket_bowler_analyzer_using_yolov8_pose", "data_keys": ["keypoints", "detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.crowd_analysis_using_yolov12", "data_keys": ["heatmap", "detections", "density"] },
+    { "pkg_id": "com.raven.scene.deadlift", "data_keys": ["keypoints", "detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.field_homograph", "data_keys": ["world_positions"] },
+    { "pkg_id": "com.raven.scene.fine_tune_yolo_for_fire_detection", "data_keys": ["detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.fine_tune_yolo_for_parking_space_monitoring", "data_keys": ["detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.fire_detection_system", "data_keys": ["detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.multi_lane_conveyer_counting", "data_keys": ["detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.pullups_reps_counter", "data_keys": ["keypoints", "detections", "class_counts"] },
+    { "pkg_id": "com.raven.scene.road_safety_proximity", "data_keys": ["proximity", "depth", "detections"] },
+    { "pkg_id": "com.raven.scene.using_yolo_for_3d_cuboid_detection", "data_keys": ["detections", "depth"] },
+    { "pkg_id": "com.raven.scene.using_yolo_for_finding_athlete_speed", "data_keys": ["tracks", "speed"] },
+    { "pkg_id": "com.raven.scene.vehicle_number_plate_recognition", "data_keys": ["detections", "ocr_result"] },
+    { "pkg_id": "com.raven.scene.yolo26_comparision", "data_keys": ["detections"] },
+    { "pkg_id": "com.raven.scene.yolo_model_comparison", "data_keys": ["detections"] }
+  ]
+}

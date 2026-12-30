@@ -1,0 +1,137 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.perimeter_sensing_using_yolo",
+  "version": "1.0.0",
+  "name": "周界感知检测",
+  "description": "基于 YOLO 的周界感知方案，通过虚拟围栏和越线检测实现周界安全监控，支持多区域布防",
+  "category": "safety",
+  "thumbnail": "/scene-packages/perimeter_sensing_using_yolo/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "周界摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "PERIMETER_LINE",
+      "type": "line",
+      "name": "虚拟围栏线",
+      "required": true,
+      "min_points": 2
+    },
+    {
+      "key": "BUFFER_ZONE",
+      "type": "polygon",
+      "name": "缓冲区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.4
+        }
+      },
+      {
+        "name": "motion_compensation",
+        "enabled": true
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_track": true
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_perimeter_cross",
+      "name": "周界越线告警",
+      "enabled": true,
+      "trigger": {
+        "event": "cross_line",
+        "roi_refs": [
+          "${PERIMETER_LINE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "perimeter_cross",
+            "message": "检测到人员穿越周界围栏",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "perimeter_cross_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_perimeter_buffer",
+      "name": "缓冲区域接近告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${BUFFER_ZONE}"
+        ],
+        "class_value": "person"
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "perimeter_buffer",
+            "message": "检测到人员接近周界缓冲区",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ]
+}

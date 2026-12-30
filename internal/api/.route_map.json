@@ -1,0 +1,1484 @@
+{
+  "Index": [
+    [
+      "GET",
+      "/"
+    ],
+    [
+      "GET",
+      "/"
+    ]
+  ],
+  "Health": [
+    [
+      "GET",
+      "/health"
+    ],
+    [
+      "GET",
+      "/ls/health"
+    ],
+    [
+      "GET",
+      "/ls/:integrationId/health"
+    ],
+    [
+      "GET",
+      "/health"
+    ]
+  ],
+  "ServeIndex": [
+    [
+      "GET",
+      "/app"
+    ],
+    [
+      "GET",
+      "/app"
+    ]
+  ],
+  "swaggerWrap": [
+    [
+      "GET",
+      "/*any"
+    ]
+  ],
+  "HandleWebRTCOffer": [
+    [
+      "POST",
+      "/webrtc/offer/:channelId"
+    ],
+    [
+      "POST",
+      "/webrtc/offer/:channelId"
+    ]
+  ],
+  "Setup": [
+    [
+      "POST",
+      "/ls/setup"
+    ],
+    [
+      "POST",
+      "/ls/:integrationId/setup"
+    ]
+  ],
+  "Predict": [
+    [
+      "POST",
+      "/ls/predict"
+    ],
+    [
+      "POST",
+      "/ls/:integrationId/predict"
+    ]
+  ],
+  "Webhook": [
+    [
+      "POST",
+      "/ls/webhook"
+    ],
+    [
+      "POST",
+      "/ls/:integrationId/webhook"
+    ],
+    [
+      "POST",
+      "/webhook"
+    ]
+  ],
+  "Metrics": [
+    [
+      "GET",
+      "/ls/metrics"
+    ],
+    [
+      "GET",
+      "/ls/:integrationId/metrics"
+    ],
+    [
+      "GET",
+      "/api/v1/integrations/metrics"
+    ]
+  ],
+  "Login": [
+    [
+      "POST",
+      "/api/v1/auth/login"
+    ]
+  ],
+  "GetCurrentUser": [
+    [
+      "GET",
+      "/api/v1/auth/me"
+    ]
+  ],
+  "ChangePassword": [
+    [
+      "POST",
+      "/api/v1/auth/change-password"
+    ]
+  ],
+  "ListUsers": [
+    [
+      "GET",
+      "/api/v1/users"
+    ]
+  ],
+  "CreateUser": [
+    [
+      "POST",
+      "/api/v1/users"
+    ]
+  ],
+  "UpdateUser": [
+    [
+      "PUT",
+      "/api/v1/users/:id"
+    ]
+  ],
+  "DeleteUser": [
+    [
+      "DELETE",
+      "/api/v1/users/:id"
+    ]
+  ],
+  "ListCategories": [
+    [
+      "GET",
+      "/api/v1/configs/categories"
+    ]
+  ],
+  "ListConfigs": [
+    [
+      "GET",
+      "/api/v1/configs"
+    ]
+  ],
+  "SaveConfigs": [
+    [
+      "POST",
+      "/api/v1/configs"
+    ]
+  ],
+  "DeleteConfig": [
+    [
+      "DELETE",
+      "/api/v1/configs/:category/:key"
+    ]
+  ],
+  "CreateChannel": [
+    [
+      "POST",
+      "/api/v1/channels"
+    ]
+  ],
+  "ListChannels": [
+    [
+      "GET",
+      "/api/v1/channels"
+    ]
+  ],
+  "GetChannel": [
+    [
+      "GET",
+      "/api/v1/channels/:id"
+    ]
+  ],
+  "UpdateChannel": [
+    [
+      "PUT",
+      "/api/v1/channels/:id"
+    ]
+  ],
+  "DeleteChannel": [
+    [
+      "DELETE",
+      "/api/v1/channels/:id"
+    ]
+  ],
+  "StartChannel": [
+    [
+      "POST",
+      "/api/v1/channels/:id/start"
+    ]
+  ],
+  "StopChannel": [
+    [
+      "POST",
+      "/api/v1/channels/:id/stop"
+    ]
+  ],
+  "ReconnectChannel": [
+    [
+      "POST",
+      "/api/v1/channels/:id/reconnect"
+    ]
+  ],
+  "GetPipelineStatus": [
+    [
+      "GET",
+      "/api/v1/channels/:id/pipeline"
+    ]
+  ],
+  "UpdatePipeline": [
+    [
+      "PUT",
+      "/api/v1/channels/:id/pipeline"
+    ]
+  ],
+  "GetPipelineRuntime": [
+    [
+      "GET",
+      "/api/v1/channels/:id/pipeline/runtime"
+    ]
+  ],
+  "PausePipeline": [
+    [
+      "POST",
+      "/api/v1/channels/:id/pipeline/pause"
+    ]
+  ],
+  "ResumePipeline": [
+    [
+      "POST",
+      "/api/v1/channels/:id/pipeline/resume"
+    ]
+  ],
+  "ReloadPipeline": [
+    [
+      "POST",
+      "/api/v1/channels/:id/pipeline/reload"
+    ]
+  ],
+  "ListChannelROI": [
+    [
+      "GET",
+      "/api/v1/channels/:id/roi"
+    ]
+  ],
+  "SetChannelROI": [
+    [
+      "PUT",
+      "/api/v1/channels/:id/roi"
+    ]
+  ],
+  "ClearChannelROI": [
+    [
+      "DELETE",
+      "/api/v1/channels/:id/roi"
+    ]
+  ],
+  "ListChannelLines": [
+    [
+      "GET",
+      "/api/v1/channels/:id/lines"
+    ]
+  ],
+  "SetChannelLines": [
+    [
+      "PUT",
+      "/api/v1/channels/:id/lines"
+    ]
+  ],
+  "GetChannelFlow": [
+    [
+      "GET",
+      "/api/v1/channels/:id/flow"
+    ]
+  ],
+  "SetChannelFlow": [
+    [
+      "PUT",
+      "/api/v1/channels/:id/flow"
+    ]
+  ],
+  "GetChannelSnapshot": [
+    [
+      "GET",
+      "/api/v1/channels/:id/snapshot"
+    ]
+  ],
+  "GetChannelSnapshotImage": [
+    [
+      "GET",
+      "/api/v1/channels/:id/snapshot-image"
+    ]
+  ],
+  "CheckChannelStatus": [
+    [
+      "POST",
+      "/api/v1/channels/:id/check"
+    ]
+  ],
+  "CaptureSnapshot": [
+    [
+      "POST",
+      "/api/v1/channels/:id/capture-snapshot"
+    ]
+  ],
+  "ListProfiles": [
+    [
+      "GET",
+      "/api/v1/profiles"
+    ],
+    [
+      "GET",
+      "/api/v1/scenarios/profiles"
+    ]
+  ],
+  "SaveProfile": [
+    [
+      "POST",
+      "/api/v1/profiles"
+    ]
+  ],
+  "GetProfile": [
+    [
+      "GET",
+      "/api/v1/profiles/:name"
+    ]
+  ],
+  "DeleteProfile": [
+    [
+      "DELETE",
+      "/api/v1/profiles/:name"
+    ]
+  ],
+  "GetRuleTypes": [
+    [
+      "GET",
+      "/api/v1/rules/types"
+    ]
+  ],
+  "GetActionTypes": [
+    [
+      "GET",
+      "/api/v1/action-types"
+    ]
+  ],
+  "GetSubscriberTypes": [
+    [
+      "GET",
+      "/api/v1/subscriber-types"
+    ]
+  ],
+  "ListPipelineStages": [
+    [
+      "GET",
+      "/api/v1/pipeline/stages"
+    ]
+  ],
+  "ListComponents": [
+    [
+      "GET",
+      "/api/v1/pipeline/components"
+    ]
+  ],
+  "GetStageSchema": [
+    [
+      "GET",
+      "/api/v1/pipeline/stages/:name/schema"
+    ]
+  ],
+  "ListRuleTypes": [
+    [
+      "GET",
+      "/api/v1/rule-types"
+    ]
+  ],
+  "GetCatalog": [
+    [
+      "GET",
+      "/api/v1/catalog"
+    ]
+  ],
+  "GetSchema": [
+    [
+      "GET",
+      "/api/v1/schema"
+    ]
+  ],
+  "ListSubscribers": [
+    [
+      "GET",
+      "/api/v1/subscribers"
+    ]
+  ],
+  "GetSubscriber": [
+    [
+      "GET",
+      "/api/v1/subscribers/:id"
+    ]
+  ],
+  "CreateSubscriber": [
+    [
+      "POST",
+      "/api/v1/subscribers"
+    ]
+  ],
+  "UpdateSubscriber": [
+    [
+      "PUT",
+      "/api/v1/subscribers/:id"
+    ]
+  ],
+  "DeleteSubscriber": [
+    [
+      "DELETE",
+      "/api/v1/subscribers/:id"
+    ]
+  ],
+  "CreateRule": [
+    [
+      "POST",
+      "/api/v1/rules"
+    ],
+    [
+      "POST",
+      ""
+    ]
+  ],
+  "ListRules": [
+    [
+      "GET",
+      "/api/v1/rules"
+    ],
+    [
+      "GET",
+      ""
+    ]
+  ],
+  "GetRule": [
+    [
+      "GET",
+      "/api/v1/rules/:rid"
+    ]
+  ],
+  "UpdateRule": [
+    [
+      "PUT",
+      "/api/v1/rules/:rid"
+    ],
+    [
+      "PUT",
+      "/:rid"
+    ]
+  ],
+  "DeleteRule": [
+    [
+      "DELETE",
+      "/api/v1/rules/:rid"
+    ],
+    [
+      "DELETE",
+      "/:rid"
+    ]
+  ],
+  "AssociateRuleScenario": [
+    [
+      "POST",
+      "/api/v1/rules/:rid/scenarios/:sid"
+    ]
+  ],
+  "DissociateRuleScenario": [
+    [
+      "DELETE",
+      "/api/v1/rules/:rid/scenarios/:sid"
+    ]
+  ],
+  "ListRuleScenarios": [
+    [
+      "GET",
+      "/api/v1/rules/:rid/scenarios"
+    ]
+  ],
+  "List": [
+    [
+      "GET",
+      "/api/v1/scene-packages"
+    ],
+    [
+      "GET",
+      "/api/v1/integrations"
+    ]
+  ],
+  "Get": [
+    [
+      "GET",
+      "/api/v1/scene-packages/:id"
+    ],
+    [
+      "GET",
+      "/api/v1/integrations/:id"
+    ]
+  ],
+  "Import": [
+    [
+      "POST",
+      "/api/v1/scene-packages/import"
+    ]
+  ],
+  "Instantiate": [
+    [
+      "POST",
+      "/api/v1/scene-packages/:id/instantiate"
+    ]
+  ],
+  "UpdateStatus": [
+    [
+      "PUT",
+      "/api/v1/scene-packages/:id/status"
+    ]
+  ],
+  "Delete": [
+    [
+      "DELETE",
+      "/api/v1/scene-packages/:id"
+    ],
+    [
+      "DELETE",
+      "/api/v1/integrations/:id"
+    ]
+  ],
+  "CreateScenario": [
+    [
+      "POST",
+      "/api/v1/scenarios"
+    ]
+  ],
+  "ListScenarios": [
+    [
+      "GET",
+      "/api/v1/scenarios"
+    ]
+  ],
+  "GetScenario": [
+    [
+      "GET",
+      "/api/v1/scenarios/:id"
+    ]
+  ],
+  "UpdateScenario": [
+    [
+      "PUT",
+      "/api/v1/scenarios/:id"
+    ]
+  ],
+  "DeleteScenario": [
+    [
+      "DELETE",
+      "/api/v1/scenarios/:id"
+    ]
+  ],
+  "DeployScenario": [
+    [
+      "POST",
+      "/api/v1/scenarios/:id/deploy"
+    ]
+  ],
+  "StopScenario": [
+    [
+      "POST",
+      "/api/v1/scenarios/:id/stop"
+    ]
+  ],
+  "GetScenarioStatus": [
+    [
+      "GET",
+      "/api/v1/scenarios/:id/status"
+    ]
+  ],
+  "Export": [
+    [
+      "POST",
+      "/api/v1/scenarios/:id/export"
+    ]
+  ],
+  "ListModels": [
+    [
+      "GET",
+      "/api/v1/scenarios/models"
+    ],
+    [
+      "GET",
+      "/api/v1/models"
+    ]
+  ],
+  "QuickAddROI": [
+    [
+      "POST",
+      "/:channelId"
+    ]
+  ],
+  "QuickRemoveROI": [
+    [
+      "DELETE",
+      "/:channelId/:roiId"
+    ]
+  ],
+  "EnsureBuiltinScenario": [
+    [
+      "GET",
+      "/:channelId/ensure"
+    ]
+  ],
+  "CreateSpatialAsset": [
+    [
+      "POST",
+      ""
+    ]
+  ],
+  "ListSpatialAssets": [
+    [
+      "GET",
+      ""
+    ]
+  ],
+  "UpdateSpatialAsset": [
+    [
+      "PUT",
+      "/:aid"
+    ]
+  ],
+  "DeleteSpatialAsset": [
+    [
+      "DELETE",
+      "/:aid"
+    ]
+  ],
+  "CreateAction": [
+    [
+      "POST",
+      ""
+    ],
+    [
+      "POST",
+      ""
+    ]
+  ],
+  "ListActions": [
+    [
+      "GET",
+      ""
+    ],
+    [
+      "GET",
+      ""
+    ]
+  ],
+  "UpdateAction": [
+    [
+      "PUT",
+      "/:aid"
+    ],
+    [
+      "PUT",
+      "/:aid"
+    ]
+  ],
+  "DeleteAction": [
+    [
+      "DELETE",
+      "/:aid"
+    ],
+    [
+      "DELETE",
+      "/:aid"
+    ]
+  ],
+  "HandleOffer": [
+    [
+      "POST",
+      "/offer"
+    ]
+  ],
+  "HandleICECandidate": [
+    [
+      "POST",
+      "/ice"
+    ]
+  ],
+  "CloseWebRTC": [
+    [
+      "DELETE",
+      "/close/:peer_id"
+    ]
+  ],
+  "HandleWebSocketEvents": [
+    [
+      "GET",
+      "/events"
+    ]
+  ],
+  "GetWebSocketStats": [
+    [
+      "GET",
+      "/stats"
+    ]
+  ],
+  "CreateROI": [
+    [
+      "POST",
+      ""
+    ]
+  ],
+  "GetROI": [
+    [
+      "GET",
+      "/:id"
+    ]
+  ],
+  "DeleteROI": [
+    [
+      "DELETE",
+      "/:id"
+    ]
+  ],
+  "GetStats": [
+    [
+      "GET",
+      "/api/v1/stats"
+    ]
+  ],
+  "GetAIConfig": [
+    [
+      "GET",
+      "/api/v1/ai-config"
+    ]
+  ],
+  "SaveAIConfig": [
+    [
+      "POST",
+      "/api/v1/ai-config"
+    ]
+  ],
+  "ListModelTypes": [
+    [
+      "GET",
+      "/api/v1/model-types"
+    ]
+  ],
+  "SaveModel": [
+    [
+      "POST",
+      "/api/v1/models"
+    ]
+  ],
+  "SyncModels": [
+    [
+      "POST",
+      "/api/v1/models/sync"
+    ]
+  ],
+  "UpdateModel": [
+    [
+      "PATCH",
+      "/api/v1/models/:key"
+    ]
+  ],
+  "ToggleModel": [
+    [
+      "POST",
+      "/api/v1/models/:key/toggle"
+    ]
+  ],
+  "DeleteModel": [
+    [
+      "DELETE",
+      "/api/v1/models/:key"
+    ]
+  ],
+  "ListEvents": [
+    [
+      "GET",
+      "/api/v1/events"
+    ]
+  ],
+  "GetEventSnapshot": [
+    [
+      "GET",
+      "/api/v1/events/snapshots/*filepath"
+    ]
+  ],
+  "GetLogs": [
+    [
+      "GET",
+      "/api/v1/logs"
+    ]
+  ],
+  "ListNotifications": [
+    [
+      "GET",
+      "/api/v1/notifications"
+    ]
+  ],
+  "GetUnreadCount": [
+    [
+      "GET",
+      "/api/v1/notifications/unread-count"
+    ]
+  ],
+  "GetNotification": [
+    [
+      "GET",
+      "/api/v1/notifications/:id"
+    ]
+  ],
+  "AcknowledgeNotification": [
+    [
+      "PUT",
+      "/api/v1/notifications/:id/acknowledge"
+    ]
+  ],
+  "AcknowledgeAllNotifications": [
+    [
+      "PUT",
+      "/api/v1/notifications/acknowledge-all"
+    ]
+  ],
+  "DeleteNotification": [
+    [
+      "DELETE",
+      "/api/v1/notifications/:id"
+    ]
+  ],
+  "GetAction": [
+    [
+      "GET",
+      "/:aid"
+    ]
+  ],
+  "AssociateActionScenario": [
+    [
+      "POST",
+      "/:aid/scenarios/:sid"
+    ]
+  ],
+  "DissociateActionScenario": [
+    [
+      "DELETE",
+      "/:aid/scenarios/:sid"
+    ]
+  ],
+  "ListActionScenarios": [
+    [
+      "GET",
+      "/:aid/scenarios"
+    ]
+  ],
+  "Types": [
+    [
+      "GET",
+      "/api/v1/integrations/types"
+    ]
+  ],
+  "Create": [
+    [
+      "POST",
+      "/api/v1/integrations"
+    ]
+  ],
+  "Update": [
+    [
+      "PUT",
+      "/api/v1/integrations/:id"
+    ]
+  ],
+  "Start": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/start"
+    ]
+  ],
+  "Stop": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/stop"
+    ]
+  ],
+  "Restart": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/restart"
+    ]
+  ],
+  "Status": [
+    [
+      "GET",
+      "/api/v1/integrations/:id/status"
+    ]
+  ],
+  "HealthCheck": [
+    [
+      "GET",
+      "/api/v1/integrations/:id/health"
+    ]
+  ],
+  "MLSetup": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/setup"
+    ]
+  ],
+  "MLPredict": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/predict"
+    ]
+  ],
+  "MLWebhook": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/webhook"
+    ]
+  ],
+  "MLMetrics": [
+    [
+      "GET",
+      "/api/v1/integrations/:id/ml-metrics"
+    ]
+  ],
+  "AnnotateJob": [
+    [
+      "POST",
+      "/annotate/job"
+    ]
+  ],
+  "AnnotateTask": [
+    [
+      "POST",
+      "/annotate/task"
+    ]
+  ],
+  "ListAnnotateStatus": [
+    [
+      "GET",
+      "/annotate"
+    ]
+  ],
+  "GetAnnotateStatus": [
+    [
+      "GET",
+      "/annotate/:handleId"
+    ]
+  ],
+  "CancelAnnotate": [
+    [
+      "POST",
+      "/annotate/:handleId/cancel"
+    ]
+  ],
+  "ListProjects": [
+    [
+      "GET",
+      "/projects"
+    ]
+  ],
+  "ListTasks": [
+    [
+      "GET",
+      "/tasks"
+    ]
+  ],
+  "ListJobs": [
+    [
+      "GET",
+      "/jobs"
+    ]
+  ],
+  "LSHandler.Health": [
+    [
+      "GET",
+      "/ls/health"
+    ],
+    [
+      "GET",
+      "/ls/:integrationId/health"
+    ]
+  ],
+  "LSHandler.Setup": [
+    [
+      "POST",
+      "/ls/setup"
+    ],
+    [
+      "POST",
+      "/ls/:integrationId/setup"
+    ]
+  ],
+  "LSHandler.Predict": [
+    [
+      "POST",
+      "/ls/predict"
+    ],
+    [
+      "POST",
+      "/ls/:integrationId/predict"
+    ]
+  ],
+  "LSHandler.Webhook": [
+    [
+      "POST",
+      "/ls/webhook"
+    ],
+    [
+      "POST",
+      "/ls/:integrationId/webhook"
+    ]
+  ],
+  "LSHandler.Metrics": [
+    [
+      "GET",
+      "/ls/metrics"
+    ],
+    [
+      "GET",
+      "/ls/:integrationId/metrics"
+    ]
+  ],
+  "AuthHandler.Login": [
+    [
+      "POST",
+      "/api/v1/auth/login"
+    ]
+  ],
+  "AuthHandler.GetCurrentUser": [
+    [
+      "GET",
+      "/api/v1/auth/me"
+    ]
+  ],
+  "AuthHandler.ChangePassword": [
+    [
+      "POST",
+      "/api/v1/auth/change-password"
+    ]
+  ],
+  "AuthHandler.ListUsers": [
+    [
+      "GET",
+      "/api/v1/users"
+    ]
+  ],
+  "AuthHandler.CreateUser": [
+    [
+      "POST",
+      "/api/v1/users"
+    ]
+  ],
+  "AuthHandler.UpdateUser": [
+    [
+      "PUT",
+      "/api/v1/users/:id"
+    ]
+  ],
+  "AuthHandler.DeleteUser": [
+    [
+      "DELETE",
+      "/api/v1/users/:id"
+    ]
+  ],
+  "ConfigHandler.ListCategories": [
+    [
+      "GET",
+      "/api/v1/configs/categories"
+    ]
+  ],
+  "ConfigHandler.ListConfigs": [
+    [
+      "GET",
+      "/api/v1/configs"
+    ]
+  ],
+  "ConfigHandler.SaveConfigs": [
+    [
+      "POST",
+      "/api/v1/configs"
+    ]
+  ],
+  "ConfigHandler.DeleteConfig": [
+    [
+      "DELETE",
+      "/api/v1/configs/:category/:key"
+    ]
+  ],
+  "ScenePackageHandler.List": [
+    [
+      "GET",
+      "/api/v1/scene-packages"
+    ]
+  ],
+  "ScenePackageHandler.Get": [
+    [
+      "GET",
+      "/api/v1/scene-packages/:id"
+    ]
+  ],
+  "ScenePackageHandler.Import": [
+    [
+      "POST",
+      "/api/v1/scene-packages/import"
+    ]
+  ],
+  "ScenePackageHandler.Instantiate": [
+    [
+      "POST",
+      "/api/v1/scene-packages/:id/instantiate"
+    ]
+  ],
+  "ScenePackageHandler.UpdateStatus": [
+    [
+      "PUT",
+      "/api/v1/scene-packages/:id/status"
+    ]
+  ],
+  "ScenePackageHandler.Delete": [
+    [
+      "DELETE",
+      "/api/v1/scene-packages/:id"
+    ]
+  ],
+  "ScenarioHandler.CreateScenario": [
+    [
+      "POST",
+      "/api/v1/scenarios"
+    ]
+  ],
+  "ScenarioHandler.ListScenarios": [
+    [
+      "GET",
+      "/api/v1/scenarios"
+    ]
+  ],
+  "ScenarioHandler.GetScenario": [
+    [
+      "GET",
+      "/api/v1/scenarios/:id"
+    ]
+  ],
+  "ScenarioHandler.UpdateScenario": [
+    [
+      "PUT",
+      "/api/v1/scenarios/:id"
+    ]
+  ],
+  "ScenarioHandler.DeleteScenario": [
+    [
+      "DELETE",
+      "/api/v1/scenarios/:id"
+    ]
+  ],
+  "ScenarioHandler.DeployScenario": [
+    [
+      "POST",
+      "/api/v1/scenarios/:id/deploy"
+    ]
+  ],
+  "ScenarioHandler.StopScenario": [
+    [
+      "POST",
+      "/api/v1/scenarios/:id/stop"
+    ]
+  ],
+  "ScenarioHandler.GetScenarioStatus": [
+    [
+      "GET",
+      "/api/v1/scenarios/:id/status"
+    ]
+  ],
+  "ScenePackageHandler.Export": [
+    [
+      "POST",
+      "/api/v1/scenarios/:id/export"
+    ]
+  ],
+  "ScenarioHandler.ListProfiles": [
+    [
+      "GET",
+      "/api/v1/scenarios/profiles"
+    ]
+  ],
+  "ScenarioHandler.ListModels": [
+    [
+      "GET",
+      "/api/v1/scenarios/models"
+    ]
+  ],
+  "ScenarioHandler.QuickAddROI": [
+    [
+      "POST",
+      "/:channelId"
+    ]
+  ],
+  "ScenarioHandler.QuickRemoveROI": [
+    [
+      "DELETE",
+      "/:channelId/:roiId"
+    ]
+  ],
+  "ScenarioHandler.EnsureBuiltinScenario": [
+    [
+      "GET",
+      "/:channelId/ensure"
+    ]
+  ],
+  "ScenarioHandler.CreateSpatialAsset": [
+    [
+      "POST",
+      ""
+    ]
+  ],
+  "ScenarioHandler.ListSpatialAssets": [
+    [
+      "GET",
+      ""
+    ]
+  ],
+  "ScenarioHandler.UpdateSpatialAsset": [
+    [
+      "PUT",
+      "/:aid"
+    ]
+  ],
+  "ScenarioHandler.DeleteSpatialAsset": [
+    [
+      "DELETE",
+      "/:aid"
+    ]
+  ],
+  "ScenarioHandler.CreateRule": [
+    [
+      "POST",
+      ""
+    ]
+  ],
+  "ScenarioHandler.ListRules": [
+    [
+      "GET",
+      ""
+    ]
+  ],
+  "ScenarioHandler.UpdateRule": [
+    [
+      "PUT",
+      "/:rid"
+    ]
+  ],
+  "ScenarioHandler.DeleteRule": [
+    [
+      "DELETE",
+      "/:rid"
+    ]
+  ],
+  "ScenarioHandler.CreateAction": [
+    [
+      "POST",
+      ""
+    ]
+  ],
+  "ScenarioHandler.ListActions": [
+    [
+      "GET",
+      ""
+    ]
+  ],
+  "ScenarioHandler.UpdateAction": [
+    [
+      "PUT",
+      "/:aid"
+    ]
+  ],
+  "ScenarioHandler.DeleteAction": [
+    [
+      "DELETE",
+      "/:aid"
+    ]
+  ],
+  "NotificationHandler.ListNotifications": [
+    [
+      "GET",
+      "/api/v1/notifications"
+    ]
+  ],
+  "NotificationHandler.GetUnreadCount": [
+    [
+      "GET",
+      "/api/v1/notifications/unread-count"
+    ]
+  ],
+  "NotificationHandler.GetNotification": [
+    [
+      "GET",
+      "/api/v1/notifications/:id"
+    ]
+  ],
+  "NotificationHandler.AcknowledgeNotification": [
+    [
+      "PUT",
+      "/api/v1/notifications/:id/acknowledge"
+    ]
+  ],
+  "NotificationHandler.AcknowledgeAllNotifications": [
+    [
+      "PUT",
+      "/api/v1/notifications/acknowledge-all"
+    ]
+  ],
+  "NotificationHandler.DeleteNotification": [
+    [
+      "DELETE",
+      "/api/v1/notifications/:id"
+    ]
+  ],
+  "IntegrationHandler.List": [
+    [
+      "GET",
+      "/api/v1/integrations"
+    ]
+  ],
+  "IntegrationHandler.Types": [
+    [
+      "GET",
+      "/api/v1/integrations/types"
+    ]
+  ],
+  "IntegrationHandler.Metrics": [
+    [
+      "GET",
+      "/api/v1/integrations/metrics"
+    ]
+  ],
+  "IntegrationHandler.Create": [
+    [
+      "POST",
+      "/api/v1/integrations"
+    ]
+  ],
+  "IntegrationHandler.Get": [
+    [
+      "GET",
+      "/api/v1/integrations/:id"
+    ]
+  ],
+  "IntegrationHandler.Update": [
+    [
+      "PUT",
+      "/api/v1/integrations/:id"
+    ]
+  ],
+  "IntegrationHandler.Delete": [
+    [
+      "DELETE",
+      "/api/v1/integrations/:id"
+    ]
+  ],
+  "IntegrationHandler.Start": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/start"
+    ]
+  ],
+  "IntegrationHandler.Stop": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/stop"
+    ]
+  ],
+  "IntegrationHandler.Restart": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/restart"
+    ]
+  ],
+  "IntegrationHandler.Status": [
+    [
+      "GET",
+      "/api/v1/integrations/:id/status"
+    ]
+  ],
+  "IntegrationHandler.HealthCheck": [
+    [
+      "GET",
+      "/api/v1/integrations/:id/health"
+    ]
+  ],
+  "IntegrationHandler.MLSetup": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/setup"
+    ]
+  ],
+  "IntegrationHandler.MLPredict": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/predict"
+    ]
+  ],
+  "IntegrationHandler.MLWebhook": [
+    [
+      "POST",
+      "/api/v1/integrations/:id/webhook"
+    ]
+  ],
+  "IntegrationHandler.MLMetrics": [
+    [
+      "GET",
+      "/api/v1/integrations/:id/ml-metrics"
+    ]
+  ],
+  "CvatHandler.AnnotateJob": [
+    [
+      "POST",
+      "/annotate/job"
+    ]
+  ],
+  "CvatHandler.AnnotateTask": [
+    [
+      "POST",
+      "/annotate/task"
+    ]
+  ],
+  "CvatHandler.ListAnnotateStatus": [
+    [
+      "GET",
+      "/annotate"
+    ]
+  ],
+  "CvatHandler.GetAnnotateStatus": [
+    [
+      "GET",
+      "/annotate/:handleId"
+    ]
+  ],
+  "CvatHandler.CancelAnnotate": [
+    [
+      "POST",
+      "/annotate/:handleId/cancel"
+    ]
+  ],
+  "CvatHandler.Webhook": [
+    [
+      "POST",
+      "/webhook"
+    ]
+  ],
+  "CvatHandler.ListProjects": [
+    [
+      "GET",
+      "/projects"
+    ]
+  ],
+  "CvatHandler.ListTasks": [
+    [
+      "GET",
+      "/tasks"
+    ]
+  ],
+  "CvatHandler.ListJobs": [
+    [
+      "GET",
+      "/jobs"
+    ]
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.yolo_vs_rt_detr",
+  "version": "1.0.0",
+  "name": "YOLO vs RT-DETR对比方案",
+  "description": "YOLO与RT-DETR模型性能对比，支持检测精度和推理速度对比，适用于检测器选型评估",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/yolo_vs_rt_detr/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "测试摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "BENCHMARK_AREA",
+      "type": "polygon",
+      "name": "基准测试区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-vs-rtdetr",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "object"
+          ]
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.25
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_detector_count",
+      "name": "检测器计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${BENCHMARK_AREA}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "object"
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "detector_count",
+            "message": "检测器计数"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "split",
+      "overlay_mode": "server",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "split": {
+        "mode": "lr",
+        "second": "detections",
+        "sync": false
+      }
+    }
+  }
+}

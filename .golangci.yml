@@ -1,0 +1,45 @@
+linters:
+  enable:
+    - gofmt
+    - goimports
+    - govet
+    - staticcheck
+    - errcheck
+    - unused
+    - misspell
+    - revive
+    - ineffassign
+    - gosimple
+    - prealloc
+  disable:
+    - typecheck
+
+linters-settings:
+  gofmt:
+    simplify: true
+  goimports:
+    local-prefixes: github.com/DavidSche/raven-go
+  revive:
+    rules:
+      - name: exported
+        severity: warning
+        arguments:
+          - disableStutteringCheck
+  staticcheck:
+    checks:
+      - all
+      - -SA1019
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  exclude-files:
+    - ".*\\.pb\\.go$"
+  exclude-dirs:
+    - vendor
+    - ref
+
+run:
+  timeout: 5m
+  tests: true
+  modules-download-mode: readonly

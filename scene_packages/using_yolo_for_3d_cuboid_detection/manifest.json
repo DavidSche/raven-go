@@ -1,0 +1,149 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.using_yolo_for_3d_cuboid_detection",
+  "version": "1.0.0",
+  "name": "3D立方体检测方案",
+  "description": "基于目标检测+深度估计的3D立方体检测，支持3D边界框估计和空间距离感知，适用于自动驾驶和空间理解",
+  "category": "traffic",
+  "thumbnail": "/scene-packages/using_yolo_for_3d_cuboid_detection/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "前视摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "ROI_ZONE",
+      "type": "polygon",
+      "name": "检测区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "depth",
+        "enabled": true,
+        "params": {
+          "model_key": "depth_anything_v3"
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_depth": true
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_object_too_close",
+      "name": "物体过近告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ROI_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "proximity_level",
+        "operator": "eq",
+        "value": "danger"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "object_too_close",
+            "message": "物体距离过近，注意碰撞风险",
+            "severity": "critical"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_object_count",
+      "name": "物体计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ROI_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "vehicle",
+          "person",
+          "bicycle",
+          "traffic_cone"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "object_count",
+            "message": "物体计数"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "pip",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "pip": {
+        "data_key": "depth",
+        "position": "br",
+        "scale": 0.22,
+        "opacity": 0.9
+      }
+    }
+  }
+}

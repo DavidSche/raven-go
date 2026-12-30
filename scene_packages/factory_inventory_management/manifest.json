@@ -1,0 +1,150 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.factory_inventory_management",
+  "version": "1.0.0",
+  "name": "工厂库存管理方案",
+  "description": "基于目标检测的工厂库存管理，支持物品识别、库存计数和异常告警，适用于仓库和堆场监控",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/factory_inventory_management/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "仓库摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "STORAGE_ZONE",
+      "type": "polygon",
+      "name": "库存区域",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "ALERT_ZONE",
+      "type": "polygon",
+      "name": "告警区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-inventory",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "box",
+            "pallet",
+            "barrel",
+            "crate"
+          ],
+          "roi_ref": "${STORAGE_ZONE}",
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_conf": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_inventory_count",
+      "name": "库存计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${STORAGE_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "box",
+          "pallet",
+          "barrel",
+          "crate"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "inventory_count",
+            "message": "库存物品计数"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_inventory_overflow",
+      "name": "库存超限告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ALERT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "box",
+          "pallet",
+          "barrel",
+          "crate"
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "inventory_overflow",
+            "message": "物品进入告警区域，库存可能超限",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ]
+}

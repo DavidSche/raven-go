@@ -1,0 +1,147 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.solar_panel_inspection_using_cv",
+  "version": "1.0.0",
+  "name": "太阳能板巡检方案",
+  "description": "基于目标检测的太阳能板巡检，支持裂纹/脏污/热斑检测，适用于光伏电站智能运维",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/solar_panel_inspection_using_cv/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "巡检摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "INSPECT_ZONE",
+      "type": "polygon",
+      "name": "巡检区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-solar",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "crack",
+            "dirt",
+            "hotspot",
+            "delamination",
+            "normal"
+          ]
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_solar_defect",
+      "name": "太阳能板缺陷告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INSPECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "crack",
+          "dirt",
+          "hotspot",
+          "delamination"
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "solar_defect",
+            "message": "检测到太阳能板缺陷，请安排清洗或维修",
+            "severity": "warning"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "solar_defect_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_solar_defect_count",
+      "name": "缺陷计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INSPECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "crack",
+          "dirt",
+          "hotspot",
+          "delamination"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "solar_defect_count",
+            "message": "缺陷计数 +1"
+          }
+        }
+      ]
+    }
+  ]
+}

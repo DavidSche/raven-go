@@ -1,0 +1,169 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.anomaly_intrusion_detection",
+  "version": "1.0.0",
+  "name": "异常入侵检测",
+  "description": "基于目标检测的异常入侵检测，支持区域入侵告警、徘徊检测和人员计数，适用于园区、仓库等安防场景",
+  "category": "safety",
+  "thumbnail": "/scene-packages/anomaly_intrusion_detection/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "监控摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "INTRUSION_ZONE",
+      "type": "polygon",
+      "name": "入侵检测区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "proximity",
+        "enabled": true,
+        "params": {
+          "safe_ratio": 0.1,
+          "danger_ratio": 0.5
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_track": true
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_anomaly_intrusion_enter",
+      "name": "异常入侵告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INTRUSION_ZONE}"
+        ],
+        "class_value": "person"
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "anomaly_intrusion",
+            "message": "检测到异常入侵人员",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "intrusion_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_anomaly_loitering",
+      "name": "异常徘徊检测",
+      "enabled": true,
+      "trigger": {
+        "event": "dwell",
+        "roi_refs": [
+          "${INTRUSION_ZONE}"
+        ],
+        "dwell_threshold": 15,
+        "class_value": "person"
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "anomaly_loitering",
+            "message": "检测到人员在敏感区域徘徊",
+            "severity": "warning"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_anomaly_count",
+      "name": "入侵区域人员计数",
+      "enabled": true,
+      "trigger": {
+        "event": "in_region",
+        "roi_refs": [
+          "${INTRUSION_ZONE}"
+        ],
+        "class_value": "person"
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "aggregate": {
+        "type": "count",
+        "window_sec": 0
+      },
+      "having": {
+        "operator": ">",
+        "value": 0
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "key": "anomaly_person_count"
+          }
+        }
+      ]
+    }
+  ]
+}

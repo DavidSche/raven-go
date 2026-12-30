@@ -1,0 +1,119 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.vehicle_number_plate_recognition",
+  "version": "1.0.0",
+  "name": "车牌识别方案",
+  "description": "基于OCR的车牌识别，支持车牌号码提取和比对，适用于智慧交通和停车场管理",
+  "category": "traffic",
+  "thumbnail": "/scene-packages/vehicle_number_plate_recognition/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "道路摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "DETECT_ZONE",
+      "type": "polygon",
+      "name": "检测区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-plate",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "ocr",
+        "enabled": true
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_plate_match",
+      "name": "车牌匹配告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${DETECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "ocr_text",
+        "operator": "matches",
+        "value": "^[A-Z0-9]{6,8}$"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "plate_recognized",
+            "message": "识别到车牌号码",
+            "severity": "info"
+          }
+        },
+        {
+          "action": "tag",
+          "params": {
+            "key": "plate_number"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "dashboard",
+      "overlay_mode": "mixed",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "ocr",
+          "kind": "readout",
+          "data_key": "ocr_result",
+          "position": "bottom-left"
+        }
+      ]
+    }
+  }
+}

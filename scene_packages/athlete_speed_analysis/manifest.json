@@ -1,0 +1,237 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.athlete_speed_analysis",
+  "version": "1.0.0",
+  "name": "运动员速度分析方案",
+  "description": "基于 detect+pose+speed_estimator 多模型协作的运动员速度分析，主检测模型定位运动员，pose 模型分析跑步姿态，speed_estimator 估算速度，适用于田径训练",
+  "category": "sports",
+  "thumbnail": "/scene-packages/athlete_speed_analysis/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "田径场摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "TRACK_LANE",
+      "type": "polygon",
+      "name": "跑道区域",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "SPEED_LINE",
+      "type": "line",
+      "name": "测速线",
+      "required": true,
+      "min_points": 2
+    }
+  ],
+  "required_models": [
+    {
+      "key": "detector",
+      "model_id": "yolo26m-sports",
+      "task": "detect"
+    },
+    {
+      "key": "pose_model",
+      "model_id": "yolo26m-pose",
+      "task": "pose"
+    }
+  ],
+  "pipeline_dag": {
+    "nodes": [
+      {
+        "id": "detect",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${detector}",
+        "mode": "full_frame",
+        "outputs": [
+          "DataDetections"
+        ]
+      },
+      {
+        "id": "pose",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${pose_model}",
+        "mode": "roi_crop",
+        "inputs": {
+          "detections": "detect.DataDetections"
+        },
+        "outputs": [
+          "DataKeypoints"
+        ]
+      },
+      {
+        "id": "tracker",
+        "stage": "tracker",
+        "enabled": true
+      },
+      {
+        "id": "speed_estimator",
+        "stage": "speed_estimator",
+        "enabled": true,
+        "params": {
+          "calib_ref": "${SPEED_LINE}",
+          "min_track_length": 5
+        }
+      },
+      {
+        "id": "rule_engine",
+        "stage": "rule_engine",
+        "enabled": true
+      },
+      {
+        "id": "filter",
+        "stage": "filter",
+        "enabled": true,
+        "params": {
+          "classes": [
+            0
+          ],
+          "min_conf": 0.5
+        }
+      },
+      {
+        "id": "overlay",
+        "stage": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": false,
+          "draw_keypoints": true,
+          "draw_skeleton": true,
+          "draw_track": true,
+          "keypoint_radius": 5,
+          "keypoint_thresh": 0.4
+        }
+      },
+      {
+        "id": "broadcast",
+        "stage": "broadcast",
+        "enabled": true
+      }
+    ],
+    "edges": [
+      {
+        "from": "detect",
+        "to": "pose",
+        "data_key": "DataDetections"
+      },
+      {
+        "from": "detect",
+        "to": "tracker"
+      },
+      {
+        "from": "pose",
+        "to": "rule_engine",
+        "data_key": "DataKeypoints"
+      },
+      {
+        "from": "tracker",
+        "to": "speed_estimator"
+      },
+      {
+        "from": "speed_estimator",
+        "to": "rule_engine"
+      },
+      {
+        "from": "rule_engine",
+        "to": "filter"
+      },
+      {
+        "from": "filter",
+        "to": "overlay"
+      },
+      {
+        "from": "overlay",
+        "to": "broadcast"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_speed_record",
+      "name": "速度记录",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${TRACK_LANE}"
+        ]
+      },
+      "when": {
+        "fact": "speed_kmh",
+        "operator": "gt",
+        "value": 0
+      },
+      "then": [
+        {
+          "action": "tag",
+          "params": {
+            "event_type": "speed_record",
+            "message": "运动员速度记录"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_sprint_form_alert",
+      "name": "冲刺姿势告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${TRACK_LANE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "sprint_bad_form"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "sprint_bad_form",
+            "message": "冲刺姿势不标准，建议调整摆臂",
+            "severity": "info"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "focus",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "trail",
+          "type": "track_trail",
+          "data_key": "tracks",
+          "color": "#00ff80"
+        }
+      ],
+      "decor": [
+        {
+          "id": "speed",
+          "kind": "readout",
+          "data_key": "speed",
+          "position": "top-left",
+          "template": "{:.1f} m/s"
+        }
+      ],
+      "focus": {
+        "readout": [
+          "speed"
+        ]
+      }
+    }
+  }
+}

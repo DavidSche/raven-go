@@ -1,0 +1,185 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.egocentric_cooking_tracker",
+  "version": "1.0.0",
+  "name": "第一人称烹饪追踪方案",
+  "description": "基于 detect+pose 多模型协作的第一人称烹饪追踪，主检测模型识别食材/厨具/餐具，pose 模型分析手部动作，适用于烹饪教学和健康饮食监测",
+  "category": "safety",
+  "thumbnail": "/scene-packages/egocentric_cooking_tracker/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "第一人称摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "WORKSPACE_ZONE",
+      "type": "polygon",
+      "name": "工作台区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "detector",
+      "model_id": "yolo26m-cooking",
+      "task": "detect"
+    },
+    {
+      "key": "pose_model",
+      "model_id": "yolo26m-pose",
+      "task": "pose"
+    }
+  ],
+  "pipeline_dag": {
+    "nodes": [
+      {
+        "id": "detect",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${detector}",
+        "mode": "full_frame",
+        "outputs": [
+          "DataDetections"
+        ]
+      },
+      {
+        "id": "pose",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${pose_model}",
+        "mode": "roi_crop",
+        "inputs": {
+          "detections": "detect.DataDetections"
+        },
+        "outputs": [
+          "DataKeypoints"
+        ]
+      },
+      {
+        "id": "tracker",
+        "stage": "tracker",
+        "enabled": true
+      },
+      {
+        "id": "rule_engine",
+        "stage": "rule_engine",
+        "enabled": true
+      },
+      {
+        "id": "filter",
+        "stage": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.4
+        }
+      },
+      {
+        "id": "overlay",
+        "stage": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_keypoints": true,
+          "draw_skeleton": true,
+          "keypoint_radius": 4,
+          "keypoint_thresh": 0.4
+        }
+      },
+      {
+        "id": "broadcast",
+        "stage": "broadcast",
+        "enabled": true
+      }
+    ],
+    "edges": [
+      {
+        "from": "detect",
+        "to": "pose",
+        "data_key": "DataDetections"
+      },
+      {
+        "from": "detect",
+        "to": "tracker"
+      },
+      {
+        "from": "pose",
+        "to": "rule_engine",
+        "data_key": "DataKeypoints"
+      },
+      {
+        "from": "tracker",
+        "to": "rule_engine"
+      },
+      {
+        "from": "rule_engine",
+        "to": "filter"
+      },
+      {
+        "from": "filter",
+        "to": "overlay"
+      },
+      {
+        "from": "overlay",
+        "to": "broadcast"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_cooking_action_cut",
+      "name": "切菜动作识别",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${WORKSPACE_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "cutting"
+      },
+      "then": [
+        {
+          "action": "tag",
+          "params": {
+            "event_type": "cooking_cut",
+            "message": "识别到切菜动作"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_cooking_action_stir",
+      "name": "搅拌动作识别",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${WORKSPACE_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "stirring"
+      },
+      "then": [
+        {
+          "action": "tag",
+          "params": {
+            "event_type": "cooking_stir",
+            "message": "识别到搅拌动作"
+          }
+        }
+      ]
+    }
+  ]
+}

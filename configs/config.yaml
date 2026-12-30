@@ -1,0 +1,230 @@
+server:
+    host: 0.0.0.0
+    port: 7070
+    mode: debug
+    auth_keys: []
+    # JWT 签名密钥：生产环境请设置环境变量或配置为强随机值（openssl rand -hex 32）。
+    # 生成方式: openssl rand -hex 32
+logging:
+    level: info
+    format: json
+    output: ./logs/raven-go.log
+    rotate_daily: true
+    retention_days: 14
+    sampling_enabled: true
+    sample_initial: 10
+    sample_thereafter: 100
+    # 
+store:
+    driver: sqlite
+    # 数据库连接字符串 postgres://user:pass@localhost:5432/dbname
+    # 例如：postgresql://postgres:123456@localhost:5432/raven
+    # 例如：sqlite://./data/raven.db
+    dsn: ./data/raven.db
+    auto_migrate: true
+    wal_mode: true
+    max_open_conns: 0
+    max_idle_conns: 0
+#   driver: postgres
+#   dsn: "postgres://user:password@localhost:5432/raven_go?sslmode=disable"
+#   max_open_conns: 10
+#   max_idle_conns: 5
+
+# 业务参数默认值--启动会被数据库中配置覆盖
+ai:
+    use_cuda: false
+    use_coreml: false
+    onnx_lib_path: ./lib/onnxruntime.dll
+    # 模型自动加载注册目录
+    models_dir: ./models
+    auto_sync: true
+    models: {}
+    default_model: default
+    tracker:
+        type: bytetrack
+        max_age: 30
+        min_hits: 1
+        iou_threshold: 0.3
+        track_thresh: 0.5
+        high_thresh: 0.1
+        match_thresh: 0.8
+        frame_rate: 30
+        track_buffer: 90
+    verifier:
+        history_size: 15
+        threshold: 5e-05
+        iou_threshold: 0.6
+runtime:
+    inference:
+        mode: thread
+        max_batch: 4
+        queue_size: 16
+        num_workers: 4
+        batch_timeout: 8
+        use_shm: false
+        shm_slots: 8
+    scheduling:
+        strategy: round_robin
+        max_queue_per_channel: 8
+        output_queue_size: 32
+        weights: {}
+    batching:
+        max_batch: 4
+        max_per_channel: 2
+        timeout: 8
+        output_size: 32
+        max_frame_gap: 30
+        max_wait_per_channel: 50
+    load_control:
+        global_max_fps: 120
+        global_drop_ratio: 0.3
+        overlay_max_age: 300
+        backlog_threshold_high: 24
+        backlog_threshold_low: 8
+        latency_threshold_high: 200
+        latency_threshold_low: 50
+    adaptive:
+        enabled: true
+        high_water_mark: 50
+        low_water_mark: 10
+        base_batch: 4
+        max_batch_limit: 8
+        min_batch: 1
+        adjust_interval: 50
+        min_weight_factor: 0.2
+channel:
+    model_key: default
+    max_channels: 16
+    frame_queue_size: 4
+    result_queue_size: 4
+    target_fps: 20
+    source_fps: 25
+    read_width: 640
+    read_height: 480
+    rtsp_transport: tcp
+    probe_size: 32768
+    analyze_duration: 0
+    max_delay: 0
+    drop_frames: true
+    max_retries: -1
+    decode_queue_size: 3
+    adaptive_drop: true
+    queue_threshold: 0.5
+pipeline:
+    overlay_max_age_ms: 1000
+    panic_breaker_threshold: 10
+    stages:
+        - name: tracker
+          enabled: true
+        - name: rule_engine
+          enabled: true
+          params:
+            loitering_seconds: 5
+        - name: filter
+          enabled: true
+          params:
+            classes:
+                - 0
+            max_objects: 0
+            min_box_size: 5
+            min_conf: 0.3
+        - name: motion_compensation
+          enabled: true
+        - name: overlay
+          enabled: true
+          params:
+            draw_bbox: true
+            draw_conf: true
+            draw_keypoints: false
+            draw_label: true
+            draw_mask: false
+            draw_skeleton: false
+            ema_alpha: 0.75
+            ema_max_age: 45
+            font_scale: 0.45
+            keypoint_radius: 4
+            keypoint_thresh: 0.5
+            line_thickness: 2
+        - name: broadcast
+          enabled: true
+rules:
+    enabled: true
+    types:
+        blacklist:
+            label: 屏蔽区域
+            event: ""
+            priority: low
+            description: 区域内目标不显示
+            default_params: {}
+        count:
+            label: 区域计数
+            event: count
+            priority: normal
+            description: 统计区域内目标数量
+            default_params: {}
+        intrusion:
+            label: 闯入检测
+            event: intrusion
+            priority: high
+            description: 目标进入禁区触发告警
+            default_params: {}
+        dwell:
+            label: 驻留检测
+            event: dwell
+            priority: high
+            description: 目标在区域内停留超时触发告警
+            default_params:
+                duration: 10
+        exclusion:
+            label: 禁区检测
+            event: exclusion
+            priority: high
+            description: 目标进入禁区触发告警
+            default_params: {}
+        loitering:
+            label: 徘徊检测
+            event: loitering
+            priority: high
+            description: 目标在区域内徘徊触发告警
+            default_params: {}
+        cross_line:
+            label: 越线检测
+            event: cross_line
+            priority: normal
+            description: 目标越过线触发告警
+            default_params: {}
+outputs:
+    webrtc:
+        enabled: true
+        path: fast
+        source: overlay
+        ice_servers:
+            - urls:
+                - stun:stun.l.google.com:19302
+                - stun:stun1.l.google.com:19302
+              username: ""
+              credential: ""
+            - urls:
+                - stun:stun2.l.google.com:19302
+                - stun:stun3.l.google.com:19302
+              username: ""
+              credential: ""
+            - urls:
+                - stun:stun4.l.google.com:19302
+              username: ""
+              credential: ""
+            - urls:
+                - turn:turn.example.com:3478
+              username: username
+              credential: password
+        video_codec: VP8
+        bitrate: 2000000
+        every_n: 1
+        display_max_delay: 2000
+        display_overlay_max_age: 2000
+    event_bus:
+        enabled: true
+        path: async
+        source: rule_engine
+        queue_size: 512
+        workers: 8

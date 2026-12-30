@@ -1,0 +1,140 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.field_homograph",
+  "version": "1.0.0",
+  "name": "场地单应变换方案",
+  "description": "基于单应矩阵的场地透视变换，支持鸟瞰图生成和坐标映射，适用于运动场/停车场/广场的俯视分析",
+  "category": "traffic",
+  "thumbnail": "/scene-packages/field_homograph/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "场地摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "FIELD_CORNERS",
+      "type": "polygon",
+      "name": "场地标定四角",
+      "required": true,
+      "min_points": 4
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "homography",
+        "enabled": true,
+        "params": {
+          "calib_ref": "${FIELD_CORNERS}"
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_track": true
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_perspective_change",
+      "name": "视角变化告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${FIELD_CORNERS}"
+        ]
+      },
+      "when": {
+        "fact": "homography_error",
+        "operator": "gt",
+        "value": 0.05
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "perspective_change",
+            "message": "检测到视角变化，请重新标定",
+            "severity": "warning"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_field_intrusion",
+      "name": "场地入侵告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${FIELD_CORNERS}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "field_intrusion",
+            "message": "检测到人员进入场地",
+            "severity": "info"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "bev",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "bev",
+          "type": "bev_inset",
+          "data_key": "world_positions",
+          "color": "#38bdf8"
+        }
+      ]
+    }
+  }
+}

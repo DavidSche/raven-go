@@ -1,0 +1,196 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.components_recognition_in_hospital_rooms",
+  "version": "1.0.0",
+  "name": "医院房间组件识别方案",
+  "description": "基于 detect+pose 多模型协作的医院房间监控，主检测模型识别设备/家具/安全设施，pose 模型分析患者姿态行为，适用于病房智能化管理",
+  "category": "safety",
+  "thumbnail": "/scene-packages/components_recognition_in_hospital_rooms/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "病房摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "PATIENT_BED",
+      "type": "polygon",
+      "name": "病床区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "detector",
+      "model_id": "yolo26m-hospital",
+      "task": "detect"
+    },
+    {
+      "key": "pose_model",
+      "model_id": "yolo26m-pose",
+      "task": "pose"
+    }
+  ],
+  "pipeline_dag": {
+    "nodes": [
+      {
+        "id": "detect",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${detector}",
+        "mode": "full_frame",
+        "outputs": [
+          "DataDetections"
+        ]
+      },
+      {
+        "id": "pose",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${pose_model}",
+        "mode": "roi_crop",
+        "inputs": {
+          "detections": "detect.DataDetections"
+        },
+        "outputs": [
+          "DataKeypoints"
+        ]
+      },
+      {
+        "id": "tracker",
+        "stage": "tracker",
+        "enabled": true
+      },
+      {
+        "id": "rule_engine",
+        "stage": "rule_engine",
+        "enabled": true
+      },
+      {
+        "id": "filter",
+        "stage": "filter",
+        "enabled": true,
+        "params": {
+          "classes": [
+            0
+          ],
+          "min_conf": 0.5
+        }
+      },
+      {
+        "id": "overlay",
+        "stage": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_keypoints": true,
+          "draw_skeleton": true,
+          "keypoint_radius": 4,
+          "keypoint_thresh": 0.4
+        }
+      },
+      {
+        "id": "broadcast",
+        "stage": "broadcast",
+        "enabled": true
+      }
+    ],
+    "edges": [
+      {
+        "from": "detect",
+        "to": "pose",
+        "data_key": "DataDetections"
+      },
+      {
+        "from": "detect",
+        "to": "tracker"
+      },
+      {
+        "from": "pose",
+        "to": "rule_engine",
+        "data_key": "DataKeypoints"
+      },
+      {
+        "from": "tracker",
+        "to": "rule_engine"
+      },
+      {
+        "from": "rule_engine",
+        "to": "filter"
+      },
+      {
+        "from": "filter",
+        "to": "overlay"
+      },
+      {
+        "from": "overlay",
+        "to": "broadcast"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_patient_fall_risk",
+      "name": "患者跌倒风险告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${PATIENT_BED}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "falling"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "patient_fall_risk",
+            "message": "检测到患者可能跌倒，请立即查看",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "patient_fall_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_patient_leaving_bed",
+      "name": "患者离床告警",
+      "enabled": true,
+      "trigger": {
+        "event": "exit_region",
+        "roi_refs": [
+          "${PATIENT_BED}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "patient_leaving_bed",
+            "message": "患者离开病床",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ]
+}

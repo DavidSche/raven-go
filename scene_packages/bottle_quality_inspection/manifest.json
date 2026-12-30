@@ -1,0 +1,171 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.bottle_quality_inspection",
+  "version": "1.0.0",
+  "name": "瓶子质量检测方案",
+  "description": "基于目标检测的瓶子质量检测，支持破损、变形、标签缺陷检测和次品剔除告警，适用于饮料包装产线",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/bottle_quality_inspection/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "瓶子检测摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "INSPECT_ZONE",
+      "type": "polygon",
+      "name": "检测区域",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "REJECT_LINE",
+      "type": "line",
+      "name": "剔除线",
+      "required": true,
+      "min_points": 2
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-bottle",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "bottle_good",
+            "bottle_broken",
+            "bottle_deformed",
+            "bottle_label_defect"
+          ],
+          "roi_ref": "${INSPECT_ZONE}",
+          "min_conf": 0.4
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.4
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_conf": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_bottle_defect_alert",
+      "name": "瓶子缺陷告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INSPECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "bottle_broken",
+          "bottle_deformed",
+          "bottle_label_defect"
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "bottle_defect",
+            "message": "检测到缺陷瓶子，请剔除",
+            "severity": "warning"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "bottle_defect_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_bottle_good_count",
+      "name": "合格品计数",
+      "enabled": true,
+      "trigger": {
+        "event": "cross_line",
+        "roi_refs": [
+          "${REJECT_LINE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "bottle_good"
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "bottle_good_count",
+            "message": "合格品计数 +1"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "mixed",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "counts",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.crowd_analysis_using_yolov12",
+  "version": "1.0.0",
+  "name": "人群分析方案",
+  "description": "基于目标检测的人群密度分析，支持拥挤告警和流量统计，适用于公共场所安防监控",
+  "category": "safety",
+  "thumbnail": "/scene-packages/crowd_analysis_using_yolov12/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "公共场所摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "ROI_ZONE",
+      "type": "polygon",
+      "name": "检测区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-crowd",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "person"
+          ],
+          "min_conf": 0.25
+        }
+      },
+      {
+        "name": "density_estimator",
+        "enabled": true,
+        "params": {
+          "grid_size": 8,
+          "threshold": 0.5,
+          "target_class": "person"
+        }
+      },
+      {
+        "name": "heatmap",
+        "enabled": true,
+        "params": {
+          "resolution": 64,
+          "decay_alpha": 0.95,
+          "sigma": 2
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_heatmap": true
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_crowd_density_high",
+      "name": "人群密度过高告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ROI_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "density_level",
+        "operator": "eq",
+        "value": "high"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "crowd_density_high",
+            "message": "人群密度过高，请注意安全",
+            "severity": "warning"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_crowd_density_critical",
+      "name": "人群密度危险告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ROI_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "density_level",
+        "operator": "eq",
+        "value": "critical"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "crowd_density_critical",
+            "message": "人群密度达到危险级别，请立即疏导",
+            "severity": "critical"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "heat",
+          "type": "heatmap",
+          "data_key": "heatmap",
+          "opacity": 0.5
+        },
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "density",
+          "kind": "readout",
+          "data_key": "density",
+          "position": "top-left"
+        }
+      ]
+    }
+  }
+}

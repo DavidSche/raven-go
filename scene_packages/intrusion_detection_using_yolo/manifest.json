@@ -1,0 +1,136 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.intrusion_detection_using_yolo",
+  "version": "1.0.0",
+  "name": "入侵检测方案",
+  "description": "基于目标检测的入侵检测，支持周界入侵和逗留告警，适用于园区安防监控",
+  "category": "safety",
+  "thumbnail": "/scene-packages/intrusion_detection_using_yolo/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "周界摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "PERIMETER_LINE",
+      "type": "line",
+      "name": "周界线",
+      "required": true,
+      "min_points": 2
+    },
+    {
+      "key": "ROI_ZONE",
+      "type": "polygon",
+      "name": "禁区",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-intrusion",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "proximity",
+        "enabled": true,
+        "params": {
+          "safe_ratio": 0.1,
+          "danger_ratio": 0.6
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_perimeter_intrusion",
+      "name": "周界入侵告警",
+      "enabled": true,
+      "trigger": {
+        "event": "cross_line",
+        "roi_refs": [
+          "${PERIMETER_LINE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "perimeter_intrusion",
+            "message": "检测到人员穿越周界",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "intrusion_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_loitering",
+      "name": "逗留告警",
+      "enabled": true,
+      "trigger": {
+        "event": "dwell",
+        "roi_refs": [
+          "${ROI_ZONE}"
+        ],
+        "dwell_threshold": 30
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "loitering",
+            "message": "检测到人员在禁区内逗留",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ]
+}

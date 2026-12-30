@@ -1,0 +1,155 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.fine_tune_yolo_for_traffic_flow_counting",
+  "version": "1.0.0",
+  "name": "交通流量计数方案",
+  "description": "基于目标检测的交通流量计数，支持车辆分类（轿车/卡车/公交/摩托）计数和拥堵告警，适用于路口流量监控",
+  "category": "traffic",
+  "thumbnail": "/scene-packages/fine_tune_yolo_for_traffic_flow_counting/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "路况摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "ROI_ROAD",
+      "type": "polygon",
+      "name": "道路检测区域",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "COUNT_LINE",
+      "type": "line",
+      "name": "计数线",
+      "required": true,
+      "min_points": 2
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-traffic",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "car",
+            "truck",
+            "bus",
+            "motorcycle"
+          ],
+          "roi_ref": "${ROI_ROAD}",
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "classes": [
+            1,
+            2,
+            3,
+            5,
+            7
+          ],
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_conf": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_traffic_jam",
+      "name": "交通拥堵告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ROI_ROAD}"
+        ]
+      },
+      "when": {
+        "fact": "class_count",
+        "operator": "gt",
+        "value": {
+          "class": "car",
+          "threshold": 30
+        }
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "traffic_jam",
+            "message": "检测到交通拥堵，车辆密度超阈值",
+            "severity": "warning"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_vehicle_cross_count",
+      "name": "车辆越线计数",
+      "enabled": true,
+      "trigger": {
+        "event": "cross_line",
+        "roi_refs": [
+          "${COUNT_LINE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "car",
+          "truck",
+          "bus",
+          "motorcycle"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "vehicle_cross",
+            "message": "车辆越线计数"
+          }
+        }
+      ]
+    }
+  ]
+}

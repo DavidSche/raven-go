@@ -1,0 +1,202 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.multi_lane_conveyer_counting",
+  "version": "1.0.0",
+  "name": "多车道传送带计数方案",
+  "description": "基于目标检测的多车道传送带计数，支持多通道并行计数和分流统计，适用于物流分拣场景",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/multi_lane_conveyer_counting/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "传送带摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "LANE_1",
+      "type": "polygon",
+      "name": "1号车道",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "LANE_2",
+      "type": "polygon",
+      "name": "2号车道",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "LANE_3",
+      "type": "polygon",
+      "name": "3号车道",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-conveyor",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "parcel",
+            "box",
+            "envelope"
+          ],
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_conf": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_lane1_count",
+      "name": "1号车道计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${LANE_1}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "parcel",
+          "box",
+          "envelope"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "lane1_count",
+            "message": "1号车道计数 +1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_lane2_count",
+      "name": "2号车道计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${LANE_2}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "parcel",
+          "box",
+          "envelope"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "lane2_count",
+            "message": "2号车道计数 +1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_lane3_count",
+      "name": "3号车道计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${LANE_3}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "parcel",
+          "box",
+          "envelope"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "lane3_count",
+            "message": "3号车道计数 +1"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "mixed",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "counts",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

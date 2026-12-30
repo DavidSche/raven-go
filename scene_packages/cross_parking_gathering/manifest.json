@@ -1,0 +1,96 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.cross_parking_gathering",
+  "version": "1.0.0",
+  "name": "停车场跨通道聚集升级",
+  "description": "跨摄像头停车场聚集升级场景包：通过 channel 跨通道条件语法对停车场入口与出口两个通道进行组合判定，两处同时检测到人员聚集时协同升级为群体事件告警，弥补单摄像头视野局限。作为跨通道规则引擎（channel 条件语法 + 场景生命周期装载）的落地实施例",
+  "category": "safety",
+  "thumbnail": "/scene-packages/cross_parking_gathering/thumb.png",
+  "required_channels": [
+    {
+      "key": "ENTRANCE_CAM",
+      "name": "停车场入口摄像头",
+      "required": true,
+      "is_primary": true
+    },
+    {
+      "key": "EXIT_CAM",
+      "name": "停车场出口摄像头",
+      "required": true,
+      "is_primary": false
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_track": true
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_cross_parking_dual_gathering",
+      "name": "停车场双通道聚集升级",
+      "enabled": true,
+      "trigger": {
+        "event": "cross_channel"
+      },
+      "when": {
+        "all": [
+          {
+            "fact": "channel:${ENTRANCE_CAM}:person",
+            "operator": "gt",
+            "value": 5
+          },
+          {
+            "fact": "channel:${EXIT_CAM}:person",
+            "operator": "gt",
+            "value": 5
+          }
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "cross_channel_parking_gathering",
+            "message": "停车场入口与出口同时聚集，疑似群体事件",
+            "severity": "critical"
+          }
+        }
+      ]
+    }
+  ]
+}

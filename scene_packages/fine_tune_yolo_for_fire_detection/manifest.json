@@ -1,0 +1,153 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.fine_tune_yolo_for_fire_detection",
+  "version": "1.0.0",
+  "name": "火灾检测方案",
+  "description": "基于目标检测的火灾检测，支持火焰/烟雾识别和火势面积评估，适用于工业安全监控",
+  "category": "safety",
+  "thumbnail": "/scene-packages/fine_tune_yolo_for_fire_detection/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "监控摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "DETECT_ZONE",
+      "type": "polygon",
+      "name": "检测区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-fire-detect",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "mask_analyzer",
+        "enabled": true,
+        "params": {
+          "target_class_ids": [
+            0,
+            1
+          ],
+          "area_ratio_threshold": 0.05,
+          "frame_count_threshold": 3
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_fire_detected",
+      "name": "火焰检测告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${DETECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "fire"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "fire_detected",
+            "message": "检测到火焰",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "fire_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_smoke_detected",
+      "name": "烟雾检测告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${DETECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "smoke"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "smoke_detected",
+            "message": "检测到烟雾",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "mixed",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "counts",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

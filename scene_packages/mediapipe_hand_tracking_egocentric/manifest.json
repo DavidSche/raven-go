@@ -1,0 +1,186 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.mediapipe_hand_tracking_egocentric",
+  "version": "1.0.0",
+  "name": "第一人称手部追踪方案",
+  "description": "基于 detect+pose 多模型协作的第一人称手部追踪，主检测模型定位手部，pose 模型提取手部关键点，适用于手势交互和无接触控制",
+  "category": "safety",
+  "thumbnail": "/scene-packages/mediapipe_hand_tracking_egocentric/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "第一人称摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "INTERACTION_ZONE",
+      "type": "polygon",
+      "name": "交互区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "detector",
+      "model_id": "yolo26m-hand",
+      "task": "detect"
+    },
+    {
+      "key": "pose_model",
+      "model_id": "yolo26m-pose",
+      "task": "pose"
+    }
+  ],
+  "pipeline_dag": {
+    "nodes": [
+      {
+        "id": "detect",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${detector}",
+        "mode": "full_frame",
+        "outputs": [
+          "DataDetections"
+        ]
+      },
+      {
+        "id": "pose",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${pose_model}",
+        "mode": "roi_crop",
+        "inputs": {
+          "detections": "detect.DataDetections"
+        },
+        "outputs": [
+          "DataKeypoints"
+        ]
+      },
+      {
+        "id": "tracker",
+        "stage": "tracker",
+        "enabled": true
+      },
+      {
+        "id": "rule_engine",
+        "stage": "rule_engine",
+        "enabled": true
+      },
+      {
+        "id": "filter",
+        "stage": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.4
+        }
+      },
+      {
+        "id": "overlay",
+        "stage": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": false,
+          "draw_keypoints": true,
+          "draw_skeleton": true,
+          "keypoint_radius": 4,
+          "keypoint_thresh": 0.4
+        }
+      },
+      {
+        "id": "broadcast",
+        "stage": "broadcast",
+        "enabled": true
+      }
+    ],
+    "edges": [
+      {
+        "from": "detect",
+        "to": "pose",
+        "data_key": "DataDetections"
+      },
+      {
+        "from": "detect",
+        "to": "tracker"
+      },
+      {
+        "from": "pose",
+        "to": "rule_engine",
+        "data_key": "DataKeypoints"
+      },
+      {
+        "from": "tracker",
+        "to": "rule_engine"
+      },
+      {
+        "from": "rule_engine",
+        "to": "filter"
+      },
+      {
+        "from": "filter",
+        "to": "overlay"
+      },
+      {
+        "from": "overlay",
+        "to": "broadcast"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_hand_gesture_wave",
+      "name": "挥手手势",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INTERACTION_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "wave"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "hand_wave",
+            "message": "识别到挥手手势",
+            "severity": "info"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_hand_gesture_fist",
+      "name": "握拳手势",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INTERACTION_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "fist"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "hand_fist",
+            "message": "识别到握拳手势",
+            "severity": "info"
+          }
+        }
+      ]
+    }
+  ]
+}

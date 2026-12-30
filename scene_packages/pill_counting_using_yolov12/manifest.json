@@ -1,0 +1,124 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.pill_counting_using_yolov12",
+  "version": "1.0.0",
+  "name": "药丸计数方案",
+  "description": "基于目标检测的药丸计数，支持药丸类型识别和数量统计，适用于制药产线质检",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/pill_counting_using_yolov12/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "产线摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "COUNT_ZONE",
+      "type": "polygon",
+      "name": "计数区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-pill-count",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "pill_type_a",
+            "pill_type_b",
+            "pill_type_c"
+          ],
+          "min_conf": 0.25
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_pill_count_anomaly",
+      "name": "药丸数量异常告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${COUNT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class_count",
+        "operator": "lt",
+        "value": {
+          "class": "pill_type_a",
+          "threshold": 5
+        }
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "pill_count_anomaly",
+            "message": "药丸数量不足",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "mixed",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "counts",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

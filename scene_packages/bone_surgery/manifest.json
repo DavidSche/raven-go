@@ -1,0 +1,156 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.bone_surgery",
+  "version": "1.0.0",
+  "name": "骨科手术辅助方案",
+  "description": "基于目标检测的骨科手术辅助，支持骨骼定位、手术器械识别和骨折检测，适用于手术导航和风险评估",
+  "category": "medical",
+  "thumbnail": "/scene-packages/bone_surgery/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "术野摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "SURGICAL_AREA",
+      "type": "polygon",
+      "name": "手术区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-surgery",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "bone",
+            "instrument",
+            "fracture"
+          ]
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.4
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_fracture_detected",
+      "name": "骨折检测告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${SURGICAL_AREA}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "fracture"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "fracture_detected",
+            "message": "检测到骨折，请注意手术方案调整",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "fracture_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_instrument_count",
+      "name": "器械计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${SURGICAL_AREA}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "instrument"
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "instrument_count",
+            "message": "手术器械计数"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "counts",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

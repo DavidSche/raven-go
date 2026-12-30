@@ -1,0 +1,122 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.using_yolo_for_finding_athlete_speed",
+  "version": "1.0.0",
+  "name": "运动员速度检测方案",
+  "description": "基于目标检测的运动员速度检测，支持速度估算和轨迹追踪，适用于体育训练分析",
+  "category": "sports",
+  "thumbnail": "/scene-packages/using_yolo_for_finding_athlete_speed/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "运动场摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "SPEED_LINE",
+      "type": "line",
+      "name": "测速线",
+      "required": true,
+      "min_points": 2
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-athlete",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "speed_estimator",
+        "enabled": true,
+        "params": {
+          "fps": 30,
+          "pixels_per_meter": 50
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_track": true
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_athlete_overspeed",
+      "name": "运动员超速告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region"
+      },
+      "when": {
+        "fact": "speed",
+        "operator": "gt",
+        "value": 10
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "athlete_overspeed",
+            "message": "运动员速度超过阈值",
+            "severity": "info"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "focus",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "trail",
+          "type": "track_trail",
+          "data_key": "tracks",
+          "color": "#00ff80"
+        }
+      ],
+      "decor": [
+        {
+          "id": "speed",
+          "kind": "readout",
+          "data_key": "speed",
+          "position": "top-left",
+          "template": "{:.1f} m/s"
+        }
+      ],
+      "focus": {
+        "readout": [
+          "speed"
+        ]
+      }
+    }
+  }
+}

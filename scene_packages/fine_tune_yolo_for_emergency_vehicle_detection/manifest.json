@@ -1,0 +1,154 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.fine_tune_yolo_for_emergency_vehicle_detection",
+  "version": "1.0.0",
+  "name": "紧急车辆检测方案",
+  "description": "基于目标检测的紧急车辆识别，支持警车/消防车/救护车分类告警，适用于路口让行提示和应急通道监控",
+  "category": "traffic",
+  "thumbnail": "/scene-packages/fine_tune_yolo_for_emergency_vehicle_detection/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "路口摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "DETECT_ZONE",
+      "type": "polygon",
+      "name": "检测区域",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "EMERGENCY_LANE",
+      "type": "polygon",
+      "name": "应急通道",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-emergency",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "police",
+            "fire_truck",
+            "ambulance"
+          ],
+          "roi_ref": "${DETECT_ZONE}",
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_conf": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_emergency_vehicle_enter",
+      "name": "紧急车辆进入告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${DETECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "police",
+          "fire_truck",
+          "ambulance"
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "emergency_vehicle_enter",
+            "message": "检测到紧急车辆进入，请注意让行",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "emergency_vehicle_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_emergency_lane_occupied",
+      "name": "应急通道占用告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${EMERGENCY_LANE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "car",
+          "truck",
+          "bus"
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "emergency_lane_occupied",
+            "message": "应急通道被非紧急车辆占用",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.fine_tune_yolo_for_cell_counting",
+  "version": "1.0.0",
+  "name": "细胞计数方案",
+  "description": "基于目标检测的显微镜细胞图像计数，支持 ROI 区域统计和密度分析，适用于医学检验和生物研究",
+  "category": "medical",
+  "thumbnail": "/scene-packages/fine_tune_yolo_for_cell_counting/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "显微镜摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "ROI_FIELD",
+      "type": "polygon",
+      "name": "检测视野区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-cell",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "cell_live",
+            "cell_dead",
+            "cell_dividing"
+          ],
+          "roi_ref": "${ROI_FIELD}",
+          "min_conf": 0.25
+        }
+      },
+      {
+        "name": "density_estimator",
+        "enabled": true,
+        "params": {
+          "roi_ref": "${ROI_FIELD}"
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_conf": true,
+          "line_thickness": 1
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_cell_count",
+      "name": "细胞计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ROI_FIELD}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "cell_live",
+          "cell_dead",
+          "cell_dividing"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "cell_count",
+            "message": "细胞计数 +1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_cell_density_high",
+      "name": "细胞密度过高告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ROI_FIELD}"
+        ]
+      },
+      "when": {
+        "fact": "class_count",
+        "operator": "gt",
+        "value": {
+          "class": "cell_live",
+          "threshold": 500
+        }
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "cell_density_high",
+            "message": "细胞密度过高，建议分瓶培养",
+            "severity": "info"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "counts",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

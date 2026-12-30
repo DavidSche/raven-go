@@ -1,0 +1,215 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.cricket_bowler_analyzer_using_yolov8_pose",
+  "version": "1.0.0",
+  "name": "板球投球分析方案",
+  "description": "基于 detect+pose 多模型协作的板球投球分析，主检测模型定位球员和板球，pose 模型分析投球动作姿态，适用于板球训练和技术评估",
+  "category": "sports",
+  "thumbnail": "/scene-packages/cricket_bowler_analyzer_using_yolov8_pose/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "训练场摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "BOWLING_ZONE",
+      "type": "polygon",
+      "name": "投球区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "detector",
+      "model_id": "yolo26m-sports",
+      "task": "detect"
+    },
+    {
+      "key": "pose_model",
+      "model_id": "yolo26m-pose",
+      "task": "pose"
+    }
+  ],
+  "pipeline_dag": {
+    "nodes": [
+      {
+        "id": "detect",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${detector}",
+        "mode": "full_frame",
+        "outputs": [
+          "DataDetections"
+        ]
+      },
+      {
+        "id": "pose",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${pose_model}",
+        "mode": "roi_crop",
+        "inputs": {
+          "detections": "detect.DataDetections"
+        },
+        "outputs": [
+          "DataKeypoints"
+        ]
+      },
+      {
+        "id": "tracker",
+        "stage": "tracker",
+        "enabled": true
+      },
+      {
+        "id": "rule_engine",
+        "stage": "rule_engine",
+        "enabled": true
+      },
+      {
+        "id": "filter",
+        "stage": "filter",
+        "enabled": true,
+        "params": {
+          "classes": [
+            0
+          ],
+          "min_conf": 0.5
+        }
+      },
+      {
+        "id": "overlay",
+        "stage": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": false,
+          "draw_keypoints": true,
+          "draw_skeleton": true,
+          "keypoint_radius": 5,
+          "keypoint_thresh": 0.4
+        }
+      },
+      {
+        "id": "broadcast",
+        "stage": "broadcast",
+        "enabled": true
+      }
+    ],
+    "edges": [
+      {
+        "from": "detect",
+        "to": "pose",
+        "data_key": "DataDetections"
+      },
+      {
+        "from": "detect",
+        "to": "tracker"
+      },
+      {
+        "from": "pose",
+        "to": "rule_engine",
+        "data_key": "DataKeypoints"
+      },
+      {
+        "from": "tracker",
+        "to": "rule_engine"
+      },
+      {
+        "from": "rule_engine",
+        "to": "filter"
+      },
+      {
+        "from": "filter",
+        "to": "overlay"
+      },
+      {
+        "from": "overlay",
+        "to": "broadcast"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_bowling_action",
+      "name": "投球动作识别",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${BOWLING_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "bowling_delivery"
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "bowling_delivery",
+            "message": "投球动作计数 +1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_bowling_form_alert",
+      "name": "投球姿势告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${BOWLING_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "bowling_bad_form"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "bowling_bad_form",
+            "message": "投球姿势不标准，请检查手臂角度",
+            "severity": "info"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "focus",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "kps",
+          "type": "skeleton",
+          "data_key": "keypoints",
+          "color": "#22d3ee"
+        },
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "reps",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

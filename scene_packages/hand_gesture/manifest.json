@@ -1,0 +1,136 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.hand_gesture",
+  "version": "1.0.0",
+  "name": "手势识别方案",
+  "description": "基于姿态估计的手势识别，支持手势分类和交互控制，适用于人机交互和无接触控制场景",
+  "category": "sports",
+  "thumbnail": "/scene-packages/hand_gesture/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "交互摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "INTERACTION_ZONE",
+      "type": "polygon",
+      "name": "交互区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-pose",
+      "task": "pose"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "pose",
+        "enabled": true,
+        "params": {
+          "keypoint_thresh": 0.4
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "classes": [
+            0
+          ],
+          "min_conf": 0.5
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": false,
+          "draw_keypoints": true,
+          "draw_skeleton": true,
+          "keypoint_radius": 4,
+          "keypoint_thresh": 0.4
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_gesture_recognized",
+      "name": "手势识别",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INTERACTION_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "in",
+        "value": [
+          "wave",
+          "fist",
+          "open_palm",
+          "point",
+          "thumbs_up"
+        ]
+      },
+      "then": [
+        {
+          "action": "tag",
+          "params": {
+            "event_type": "gesture_detected",
+            "message": "识别到手势"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_gesture_wave",
+      "name": "挥手触发",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INTERACTION_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "wave"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "gesture_wave",
+            "message": "识别到挥手手势",
+            "severity": "info"
+          }
+        }
+      ]
+    }
+  ]
+}

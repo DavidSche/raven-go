@@ -1,0 +1,145 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.electronic_chips",
+  "version": "1.0.0",
+  "name": "电子芯片检测方案",
+  "description": "基于目标检测的电子芯片检测，支持芯片定位、缺陷检测和数量统计，适用于电子元器件生产线",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/electronic_chips/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "芯片检测摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "INSPECT_ZONE",
+      "type": "polygon",
+      "name": "检测区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-chip",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "chip_good",
+            "chip_defective",
+            "chip_misaligned"
+          ],
+          "roi_ref": "${INSPECT_ZONE}",
+          "min_conf": 0.45
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.45
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_conf": true,
+          "line_thickness": 1
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_chip_count",
+      "name": "芯片计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INSPECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "chip_good",
+          "chip_defective",
+          "chip_misaligned"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "chip_count",
+            "message": "芯片计数 +1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_chip_defect_alert",
+      "name": "芯片缺陷告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INSPECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "chip_defective",
+          "chip_misaligned"
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "chip_defect",
+            "message": "检测到缺陷/偏移芯片，请检查贴片工艺",
+            "severity": "warning"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "chip_defect_snapshot"
+          }
+        }
+      ]
+    }
+  ]
+}

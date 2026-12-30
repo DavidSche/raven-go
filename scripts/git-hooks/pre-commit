@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# ============================================================================
+# raven-go git pre-commit 钩子
+#
+# 提交前执行轻量质量门禁（仅 gofmt + golangci-lint，不做全量 build/test
+# 以保证提交体验流畅）。完整门禁由 CI 与 ./lint.sh 负责。
+#
+# 安装（仓库根目录执行）：
+#   git config core.hooksPath scripts/git-hooks
+#
+# 跳过本次检查（紧急提交）：
+#   git commit --no-verify
+# ============================================================================
+set -euo pipefail
+
+# 只检查本次变更涉及的 .go 文件（staged），避免全仓扫描拖慢提交
+STAGED_GO=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' || true)
+
+if [[ -z "$STAGED_GO" ]]; then
+  exit 0
+fi
+
+cd "$(git rev-parse --show-toplevel)"
+
+echo "==> [pre-commit] gofmt 检查（staged .go 文件）"
+DIRTY=$(gofmt -l $STAGED_GO 2>/dev/null || true)
+if [[ -n "$DIRTY" ]]; then
+  echo "    ✗ 以下文件未通过 gofmt："
+  echo "$DIRTY"
+  echo "    运行 gofmt -w $DIRTY 后重新 git add"
+  exit 1
+fi
+
+echo "==> [pre-commit] golangci-lint（staged 文件）"
+if ! command -v golangci-lint >/dev/null 2>&1; then
+  echo "    ⚠ golangci-lint 未安装，跳过 lint（安装：go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest）"
+  exit 0
+fi
+# golangci-lint 支持 --new-from-rev 只检查本次提交引入的问题；
+# 但 pre-commit 阶段 HEAD 尚未包含 staged 变更，改用完整 run（当前基线为 0 issue，很快）
+golangci-lint run ./...
+
+echo "✅ [pre-commit] 检查通过"

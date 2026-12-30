@@ -1,0 +1,157 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.deadlift",
+  "version": "1.0.0",
+  "name": "硬拉动作分析方案",
+  "description": "基于姿态估计的硬拉动作分析，支持动作评估、姿势纠正和腰部受伤风险告警，适用于力量训练指导",
+  "category": "sports",
+  "thumbnail": "/scene-packages/deadlift/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "训练摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "ACTIVITY_ZONE",
+      "type": "polygon",
+      "name": "活动区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-pose",
+      "task": "pose"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "pose",
+        "enabled": true,
+        "params": {
+          "keypoint_thresh": 0.5
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "classes": [
+            0
+          ],
+          "min_conf": 0.5
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": false,
+          "draw_keypoints": true,
+          "draw_skeleton": true,
+          "keypoint_radius": 5,
+          "keypoint_thresh": 0.4
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_deadlift_rep_count",
+      "name": "硬拉计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ACTIVITY_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "deadlift_complete"
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "deadlift_rep",
+            "message": "硬拉 +1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_deadlift_back_rounded",
+      "name": "弓背风险告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ACTIVITY_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "deadlift_back_rounded"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "deadlift_back_rounded",
+            "message": "检测到弓背动作，腰部受伤风险高，请保持背部挺直",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "focus",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "kps",
+          "type": "skeleton",
+          "data_key": "keypoints",
+          "color": "#22d3ee"
+        },
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "reps",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

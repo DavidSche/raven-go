@@ -1,0 +1,137 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.bottle_action_detector_egocentric",
+  "version": "1.0.0",
+  "name": "瓶子动作检测方案",
+  "description": "基于第一人称视角的瓶子动作检测，支持喝水/倒水/放下等动作识别和计数，适用于行为分析和健康监测",
+  "category": "sports",
+  "thumbnail": "/scene-packages/bottle_action_detector_egocentric/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "第一人称摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "ACTION_ZONE",
+      "type": "polygon",
+      "name": "动作检测区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-bottle-action",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "bottle_drink",
+            "bottle_pour",
+            "bottle_put_down",
+            "bottle_pick_up"
+          ],
+          "roi_ref": "${ACTION_ZONE}",
+          "min_conf": 0.4
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.4
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_conf": true,
+          "draw_track": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_bottle_drink_count",
+      "name": "喝水动作计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ACTION_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "bottle_drink"
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "bottle_drink_count",
+            "message": "喝水动作计数 +1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_bottle_action_alert",
+      "name": "瓶子动作识别",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ACTION_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "bottle_pour",
+          "bottle_put_down",
+          "bottle_pick_up"
+        ]
+      },
+      "then": [
+        {
+          "action": "tag",
+          "params": {
+            "event_type": "bottle_action",
+            "message": "识别到瓶子动作"
+          }
+        }
+      ]
+    }
+  ]
+}

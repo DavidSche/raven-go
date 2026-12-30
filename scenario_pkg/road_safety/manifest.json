@@ -1,0 +1,117 @@
+{
+    "schema_version": "1.0",
+    "pkg_id": "com.raven.scene.road_safety_proximity",
+    "version": "1.0.0",
+    "name": "道路安全接近度告警方案",
+    "description": "基于单目深度估计的第一人称视角道路安全检测，实时计算前方物体接近度并动态告警",
+    "author": "raven-team",
+    "tags": ["road-safety", "proximity", "depth", "egocentric"],
+    "required_channels": [
+        {
+            "key": "EGO_CAM",
+            "name": "骑行者第一人称摄像头",
+            "required": true,
+            "is_primary": true
+        }
+    ],
+    "required_spatial_assets": [
+        {
+            "key": "ROAD_AHEAD_ROI",
+            "type": "polygon",
+            "name": "前方道路区域",
+            "required": true,
+            "min_points": 3
+        }
+    ],
+    "required_models": [
+        {
+            "key": "detector",
+            "model_id": "rf-detr-small",
+            "task": "detect"
+        },
+        {
+            "key": "depth_estimator",
+            "model_id": "da3-small_518x518",
+            "task": "depth"
+        }
+    ],
+    "pipeline": {
+        "stages": [
+            { "name": "tracker", "enabled": true },
+            {
+                "name": "inferencer",
+                "enabled": true,
+                "model_key": "${detector}",
+                "mode": "frame"
+            },
+            {
+                "name": "depth",
+                "enabled": true,
+                "model_key": "${depth_estimator}",
+                "process_res": 266,
+                "process_res_method": "lower_bound_resize"
+            },
+            {
+                "name": "proximity",
+                "enabled": true,
+                "safe_ratio": 0.15,
+                "danger_ratio": 0.70,
+                "depth_method": "median"
+            },
+            { "name": "filter", "enabled": true, "params": { "min_conf": 0.40 } },
+            { "name": "rule_engine", "enabled": true },
+            {
+                "name": "overlay",
+                "enabled": true,
+                "params": {
+                    "draw_bbox": true,
+                    "draw_label": true,
+                    "draw_proximity": true,
+                    "draw_proximity_hud": true,
+                    "draw_depth_pip": true,
+                    "depth_pip_scale": 0.22
+                }
+            },
+            { "name": "broadcast", "enabled": true }
+        ]
+    },
+    "rules": [
+        {
+            "id": "rule_road_proximity_danger",
+            "name": "前方物体危险接近",
+            "enabled": true,
+            "trigger": {
+                "event": "proximity_threshold",
+                "roi_refs": ["${ROAD_AHEAD_ROI}"],
+                "proximity_threshold": 70
+            },
+            "when": {
+                "fact": "proximity_pct",
+                "operator": "ge",
+                "value": 70
+            },
+            "then": [
+                { "action": "alert", "params": { "event_type": "road_danger", "message": "前方物体危险接近！" }},
+                { "action": "snapshot", "params": {} }
+            ]
+        },
+        {
+            "id": "rule_road_proximity_warning",
+            "name": "前方物体接近预警",
+            "enabled": true,
+            "trigger": {
+                "event": "proximity_threshold",
+                "roi_refs": ["${ROAD_AHEAD_ROI}"],
+                "proximity_threshold": 45
+            },
+            "when": {
+                "fact": "proximity_pct",
+                "operator": "ge",
+                "value": 45
+            },
+            "then": [
+                { "action": "alert", "params": { "event_type": "road_warning", "message": "前方物体正在接近" }}
+            ]
+        }
+    ]
+}

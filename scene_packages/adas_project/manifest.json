@@ -1,0 +1,189 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.adas_project",
+  "version": "1.0.0",
+  "name": "ADAS辅助驾驶方案",
+  "description": "基于目标检测的ADAS辅助驾驶系统，集成车道线检测、距离估算和碰撞预警（TTC），适用于高级驾驶辅助场景",
+  "category": "traffic",
+  "thumbnail": "/scene-packages/adas_project/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "前视摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "LANE_AREA",
+      "type": "polygon",
+      "name": "车道区域",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "DANGER_ZONE",
+      "type": "polygon",
+      "name": "危险区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-adas",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "lane_detect",
+        "enabled": true
+      },
+      {
+        "name": "distance_estimate",
+        "enabled": true
+      },
+      {
+        "name": "collision_warning",
+        "enabled": true,
+        "params": {
+          "ttc_threshold": 2,
+          "min_speed_ms": 0.5,
+          "alert_levels": {
+            "safe_ttc": 5,
+            "warning_ttc": 2
+          },
+          "track_history_len": 5
+        }
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.4
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_track": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_collision_critical",
+      "name": "碰撞紧急预警",
+      "enabled": true,
+      "trigger": {
+        "event": "collision_warning",
+        "roi_refs": [
+          "${DANGER_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "severity",
+        "operator": "eq",
+        "value": "critical"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "collision_critical",
+            "message": "碰撞预警！注意前方！",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "collision_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_lane_departure",
+      "name": "车道偏离告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${LANE_AREA}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "lane_departure"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "lane_departure",
+            "message": "检测到车道偏离",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "focus",
+      "overlay_mode": "mixed",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections",
+          "opacity": 1
+        }
+      ],
+      "decor": [
+        {
+          "id": "hud",
+          "kind": "hud",
+          "data_key": "collision_warning",
+          "position": "top-center"
+        },
+        {
+          "id": "ttc",
+          "kind": "readout",
+          "data_key": "collision_warning",
+          "position": "top-left",
+          "template": "TTC {:.1f}s"
+        }
+      ],
+      "focus": {
+        "readout": [
+          "collision_warning",
+          "distance"
+        ]
+      }
+    }
+  }
+}

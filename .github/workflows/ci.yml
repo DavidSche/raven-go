@@ -1,0 +1,210 @@
+# CI workflow for raven-go
+#
+# Builds, lints, vets, and runs unit tests on every push/PR.
+# Because raven-go uses a `replace` directive to consume a local
+# ../raven-onnxruntime sibling, CI checks out both repositories
+# side by side.
+#
+# PostgreSQL-dependent tests (internal/store/postgres) require a
+# running PG instance and are run separately via the integration
+# workflow.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CGO_ENABLED: 0
+
+defaults:
+  run:
+    working-directory: raven-go
+
+jobs:
+  # ------------------------------------------------------------------
+  # Race  —  并发竞争检测（规范 §17）
+  # 与 make test-race 保持同一关键并发包集合；只在 Ubuntu 执行以控制成本。
+  # ------------------------------------------------------------------
+  race:
+    needs: [lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: raven-go
+
+      - uses: actions/checkout@v4
+        with:
+          repository: DavidSche/raven-onnxruntime
+          path: raven-onnxruntime
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: raven-go/go.mod
+          cache-dependency-path: raven-go/go.sum
+          cache: true
+
+      - name: Run race tests
+        run: make test-race
+
+  # ------------------------------------------------------------------
+  # Lint  —  golangci-lint (Ubuntu only; fast enough for one runner)
+  # ------------------------------------------------------------------
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: raven-go
+
+      - uses: actions/checkout@v4
+        with:
+          repository: DavidSche/raven-onnxruntime
+          path: raven-onnxruntime
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: raven-go/go.mod
+          cache-dependency-path: raven-go/go.sum
+          cache: true
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: latest
+          working-directory: raven-go
+          only-new-issues: ${{ github.event_name == 'pull_request' }}
+
+  # ------------------------------------------------------------------
+  # Build & Test  —  cross-platform, excluding PostgreSQL tests
+  # ------------------------------------------------------------------
+  build:
+    needs: [lint]
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: raven-go
+
+      - uses: actions/checkout@v4
+        with:
+          repository: DavidSche/raven-onnxruntime
+          path: raven-onnxruntime
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: raven-go/go.mod
+          cache-dependency-path: raven-go/go.sum
+          cache: true
+
+      - name: Build all packages
+        run: go build ./...
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Run unit tests (excl. postgres / ref/)
+        shell: bash
+        run: |
+          pkgs=$(go list ./... | grep -v -e '/internal/store/postgres' -e '/ref/')
+          go test -v -count=1 -shuffle=on $pkgs
+
+  # ------------------------------------------------------------------
+  # Server binary build  —  verify main entry points compile
+  # ------------------------------------------------------------------
+  server-build:
+    needs: [lint]
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: raven-go
+
+      - uses: actions/checkout@v4
+        with:
+          repository: DavidSche/raven-onnxruntime
+          path: raven-onnxruntime
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: raven-go/go.mod
+          cache-dependency-path: raven-go/go.sum
+          cache: true
+
+      - name: Build server binary
+        run: go build -o /dev/null ./cmd/server/
+
+      - name: Build CLI tools
+        run: |
+          go build -o /dev/null ./cmd/check_model_types/
+          go build -o /dev/null ./cmd/validate_manifests/
+
+  # ------------------------------------------------------------------
+  # Start script smoke  —  启动脚本冒烟测试
+  # 验证 scripts/start.sh / start.ps1 的 -h 帮助、端口占用拒绝、
+  # 空闲端口 stub 启动 + HTTP 200 + -config 透传（scripts/test-start.sh）。
+  # 与 raven-console 的 start-smoke job 模式对齐，形成双仓库启动门禁。
+  # T3 用 stub 服务器，无需 Go 构建 / onnxruntime / DB。
+  # ------------------------------------------------------------------
+  start-smoke:
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: raven-go
+
+      - name: Start script smoke test
+        shell: bash
+        working-directory: raven-go
+        run: bash scripts/test-start.sh
+
+  # ------------------------------------------------------------------
+  # Contract — 前后端 video data-key 契约交叉校验
+  # 对比 raven-go 与 raven-console 两侧 contracts/video-data-key-contract.json
+  # 的 pkg_id → data_keys 映射（方案 §7.3 前后端共建 data_key 契约）。
+  #
+  # 注意：契约变更必须同步两个仓库（两个 PR）。本 job 对比的是对侧 main 分支，
+  # 因此先合入的那一侧会暂时红——请先合对侧 PR，或接受瞬时红直至对侧落地。
+  # ------------------------------------------------------------------
+  contract:
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: raven-go
+
+      - uses: actions/checkout@v4
+        with:
+          repository: DavidSche/raven-console
+          path: raven-console
+
+      - name: Check video data-key contract parity
+        run: |
+          python3 raven-go/scripts/check_video_data_key_contract.py \
+            raven-go/contracts/video-data-key-contract.json \
+            raven-console/contracts/video-data-key-contract.json

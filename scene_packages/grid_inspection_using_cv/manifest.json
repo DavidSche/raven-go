@@ -1,0 +1,200 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.grid_inspection_using_cv",
+  "version": "1.0.0",
+  "name": "电网巡检方案",
+  "description": "基于 detect+seg 多模型协作的电网巡检，主检测模型定位电力设备，seg 模型分割破损/锈蚀区域，适用于输配电线路智能巡检",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/grid_inspection_using_cv/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "巡检摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "INSPECT_ZONE",
+      "type": "polygon",
+      "name": "巡检区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "detector",
+      "model_id": "yolo26m-grid",
+      "task": "detect"
+    },
+    {
+      "key": "seg_model",
+      "model_id": "yolo26m-seg",
+      "task": "seg"
+    }
+  ],
+  "pipeline_dag": {
+    "nodes": [
+      {
+        "id": "detect",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${detector}",
+        "mode": "full_frame",
+        "outputs": [
+          "DataDetections"
+        ]
+      },
+      {
+        "id": "segmentation",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${seg_model}",
+        "mode": "roi_crop",
+        "inputs": {
+          "detections": "detect.DataDetections"
+        },
+        "outputs": [
+          "DataMasks"
+        ]
+      },
+      {
+        "id": "tracker",
+        "stage": "tracker",
+        "enabled": true
+      },
+      {
+        "id": "rule_engine",
+        "stage": "rule_engine",
+        "enabled": true
+      },
+      {
+        "id": "filter",
+        "stage": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.4
+        }
+      },
+      {
+        "id": "overlay",
+        "stage": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_mask": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "id": "broadcast",
+        "stage": "broadcast",
+        "enabled": true
+      }
+    ],
+    "edges": [
+      {
+        "from": "detect",
+        "to": "segmentation",
+        "data_key": "DataDetections"
+      },
+      {
+        "from": "detect",
+        "to": "tracker"
+      },
+      {
+        "from": "segmentation",
+        "to": "rule_engine",
+        "data_key": "DataMasks"
+      },
+      {
+        "from": "tracker",
+        "to": "rule_engine"
+      },
+      {
+        "from": "rule_engine",
+        "to": "filter"
+      },
+      {
+        "from": "filter",
+        "to": "overlay"
+      },
+      {
+        "from": "overlay",
+        "to": "broadcast"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_equipment_damage",
+      "name": "设备破损告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INSPECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "insulator_crack",
+          "tower_rust",
+          "wire_break",
+          "fitting_loose"
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "equipment_damage",
+            "message": "检测到电力设备破损，请安排维修",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "damage_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_equipment_count",
+      "name": "设备计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INSPECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "insulator",
+          "tower",
+          "transformer",
+          "fitting"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "equipment_count",
+            "message": "设备计数"
+          }
+        }
+      ]
+    }
+  ]
+}

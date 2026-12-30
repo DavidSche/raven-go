@@ -1,0 +1,186 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.skin_cancer_detection_cv_priyanka",
+  "version": "1.0.0",
+  "name": "皮肤癌检测方案",
+  "description": "基于CV的皮肤癌检测，支持良恶性分类和可疑病变风险评估，适用于皮肤科辅助诊断",
+  "category": "medical",
+  "thumbnail": "/scene-packages/skin_cancer_detection_cv_priyanka/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "皮肤影像摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "LESION_AREA",
+      "type": "polygon",
+      "name": "病变区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-skin",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "benign",
+            "malignant",
+            "suspicious"
+          ]
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.4
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_malignant_skin",
+      "name": "恶性皮肤病变告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${LESION_AREA}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "malignant"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "malignant_skin",
+            "message": "检测到恶性皮肤病变，建议立即活检确诊",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "malignant_skin_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_suspicious_skin",
+      "name": "可疑病变告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${LESION_AREA}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "suspicious"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "suspicious_skin",
+            "message": "检测到可疑皮肤病变，建议定期复查",
+            "severity": "warning"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_lesion_count",
+      "name": "病变计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${LESION_AREA}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "benign",
+          "malignant",
+          "suspicious"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "lesion_count",
+            "message": "皮肤病变计数"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "counts",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

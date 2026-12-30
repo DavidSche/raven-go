@@ -1,0 +1,113 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.fine_tune_yolo_for_ppe_detection",
+  "version": "1.0.0",
+  "name": "PPE检测方案",
+  "description": "基于目标检测的PPE合规检测，支持安全帽/反光衣/手套佩戴检测，适用于工地安全监管",
+  "category": "safety",
+  "thumbnail": "/scene-packages/fine_tune_yolo_for_ppe_detection/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "工地摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "ROI_ZONE",
+      "type": "polygon",
+      "name": "检测区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-ppe-detect",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "helmet",
+            "vest",
+            "gloves",
+            "person"
+          ],
+          "min_conf": 0.25
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_no_helmet",
+      "name": "未佩戴安全帽告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ROI_ZONE}"
+        ]
+      },
+      "when": {
+        "all": [
+          {
+            "fact": "class",
+            "operator": "eq",
+            "value": "person"
+          },
+          {
+            "fact": "class_count",
+            "operator": "lt",
+            "value": {
+              "class": "helmet",
+              "threshold": 1
+            }
+          }
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "no_helmet",
+            "message": "检测到人员未佩戴安全帽",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+# Integration test workflow for raven-go
+#
+# Runs the full test suite on Linux, including PostgreSQL-dependent tests.
+#
+# Triggers:
+#   - On push/merge to main (post-merge validation)
+#   - On demand via workflow_dispatch
+
+name: Integration
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CGO_ENABLED: 0
+  PG_DSN: postgres://postgres:postgres@localhost:5432/raven_test?sslmode=disable
+
+defaults:
+  run:
+    working-directory: raven-go
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: raven_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: raven-go
+
+      - uses: actions/checkout@v4
+        with:
+          repository: DavidSche/raven-onnxruntime
+          path: raven-onnxruntime
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: raven-go/go.mod
+          cache-dependency-path: raven-go/go.sum
+          cache: true
+
+      - name: Build
+        run: go build ./...
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in $(seq 1 10); do
+            pg_isready -h localhost -U postgres && break
+            sleep 2
+          done
+
+      - name: Run all tests
+        run: go test -v -count=1 -shuffle=on ./...
+
+      # ---------------------------------------------------------------
+      # Build production binary (same flags as local build.sh)
+      # ---------------------------------------------------------------
+      - name: Build production server binary
+        run: |
+          VERSION=$(date +%Y%m%d-%H%M)
+          go build -ldflags="-s -w -X main.version=v$VERSION" -o raven-server ./cmd/server/
+          ./raven-server --version 2>/dev/null || true
+          echo "Binary built: $(wc -c < raven-server) bytes"

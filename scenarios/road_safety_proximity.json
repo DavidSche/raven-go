@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0",
+  "pkg_id": "com.raven.road.safety.proximity",
+  "version": "1.0.0",
+  "name": "道路安全接近度告警",
+  "description": "基于深度估计的接近度检测与告警场景包。使用 Depth-Anything-3 进行单目深度估计，结合目标检测计算接近度百分比，触发分级告警。",
+  "required_channels": [
+    {
+      "key": "primary_cam",
+      "name": "主摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "monitor_zone",
+      "type": "polygon",
+      "name": "监控区域",
+      "required": false,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "detect_model",
+      "model_id": "default",
+      "task": "detect"
+    },
+    {
+      "key": "depth_model",
+      "model_id": "depth_anything_v3",
+      "task": "depth"
+    }
+  ],
+  "profile": "road_safety",
+  "pipeline": {
+    "stages": [
+      { "name": "inference", "enabled": true },
+      { "name": "tracker", "enabled": true },
+      { "name": "depth", "enabled": true, "params": { "model_key": "${depth_model}" } },
+      { "name": "proximity", "enabled": true, "params": { "safe_ratio": 0.15, "danger_ratio": 0.70, "depth_method": "median" } },
+      { "name": "rules", "enabled": true },
+      { "name": "overlay", "enabled": true, "params": {
+        "draw_bbox": true,
+        "draw_label": true,
+        "draw_conf": true,
+        "draw_proximity": true,
+        "draw_proximity_hud": true,
+        "draw_depth_pip": true,
+        "depth_pip_scale": 0.22,
+        "proximity_safe_ratio": 0.15,
+        "proximity_danger_ratio": 0.70
+      }},
+      { "name": "broadcast", "enabled": true }
+    ]
+  },
+  "rules": [
+    {
+      "id": "proximity_danger",
+      "name": "接近度危险告警",
+      "enabled": true,
+      "trigger": { "event": "detection" },
+      "when": {
+        "all": [
+          { "fact": "proximity_pct", "operator": "ge", "value": 70 },
+          { "fact": "class", "operator": "in", "value": ["person", "car", "truck", "bus", "motorcycle", "bicycle"] }
+        ]
+      },
+      "then": [
+        { "action": "alert", "params": { "level": "danger", "message": "目标接近度 ≥70%，请注意安全！" } }
+      ]
+    },
+    {
+      "id": "proximity_warning",
+      "name": "接近度预警",
+      "enabled": true,
+      "trigger": { "event": "detection" },
+      "when": {
+        "all": [
+          { "fact": "proximity_pct", "operator": "ge", "value": 40 },
+          { "fact": "proximity_pct", "operator": "lt", "value": 70 },
+          { "fact": "class", "operator": "in", "value": ["person", "car", "truck", "bus", "motorcycle", "bicycle"] }
+        ]
+      },
+      "then": [
+        { "action": "alert", "params": { "level": "warning", "message": "目标接近度 40%-70%，请留意。" } }
+      ]
+    }
+  ]
+}

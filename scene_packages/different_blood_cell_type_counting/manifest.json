@@ -1,0 +1,124 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.different_blood_cell_type_counting",
+  "version": "1.0.0",
+  "name": "血细胞分类计数方案",
+  "description": "基于目标检测的血细胞分类计数，支持RBC/WBC/Platelet分类，适用于医学检验自动化",
+  "category": "medical",
+  "thumbnail": "/scene-packages/different_blood_cell_type_counting/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "显微镜摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "COUNT_ZONE",
+      "type": "polygon",
+      "name": "计数区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-blood-cell",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "RBC",
+            "WBC",
+            "Platelet"
+          ],
+          "min_conf": 0.25
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_wbc_abnormal",
+      "name": "白细胞异常告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${COUNT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class_count",
+        "operator": "gt",
+        "value": {
+          "class": "WBC",
+          "threshold": 15
+        }
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "wbc_abnormal",
+            "message": "白细胞计数异常偏高",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "counts",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

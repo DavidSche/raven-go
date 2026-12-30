@@ -1,0 +1,150 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.powerline_inspection_using_cv",
+  "version": "1.0.0",
+  "name": "电力线巡检方案",
+  "description": "基于目标检测的电力线巡检，支持电线断裂/绝缘子破损/杆塔锈蚀/金具松动/植被侵入检测，适用于输配电线路智能巡检",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/powerline_inspection_using_cv/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "巡检摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "INSPECT_ZONE",
+      "type": "polygon",
+      "name": "巡检区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-powerline",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "wire_break",
+            "insulator_crack",
+            "tower_rust",
+            "fitting_loose",
+            "vegetation_encroach",
+            "normal"
+          ]
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_powerline_defect",
+      "name": "电力线缺陷告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INSPECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "wire_break",
+          "insulator_crack",
+          "tower_rust",
+          "fitting_loose",
+          "vegetation_encroach"
+        ]
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "powerline_defect",
+            "message": "检测到电力线缺陷，请安排维修",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "powerline_defect_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_powerline_defect_count",
+      "name": "缺陷计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${INSPECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "in",
+        "value": [
+          "wire_break",
+          "insulator_crack",
+          "tower_rust",
+          "fitting_loose",
+          "vegetation_encroach"
+        ]
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "powerline_defect_count",
+            "message": "缺陷计数 +1"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.fine_tune_yolo_production_line_counting",
+  "version": "1.0.0",
+  "name": "产线计数方案",
+  "description": "基于目标检测的产线产品计数，支持多品类计数、速度统计和产能告警，适用于流水线生产监控",
+  "category": "industrial",
+  "thumbnail": "/scene-packages/fine_tune_yolo_production_line_counting/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "产线摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "COUNT_ZONE",
+      "type": "polygon",
+      "name": "计数区域",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "COUNT_LINE",
+      "type": "line",
+      "name": "计数线",
+      "required": true,
+      "min_points": 2
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-production",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "class_counter",
+        "enabled": true,
+        "params": {
+          "class_labels": [
+            "product",
+            "defective"
+          ],
+          "roi_ref": "${COUNT_ZONE}",
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "speed_estimator",
+        "enabled": true,
+        "params": {
+          "calib_ref": "${COUNT_LINE}",
+          "min_track_length": 3
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.35
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_conf": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_product_count",
+      "name": "产品越线计数",
+      "enabled": true,
+      "trigger": {
+        "event": "cross_line",
+        "roi_refs": [
+          "${COUNT_LINE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "product"
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "product_count",
+            "message": "产品计数 +1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_defective_alert",
+      "name": "次品告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${COUNT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "defective"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "defective_detected",
+            "message": "检测到次品，请检查产线",
+            "severity": "warning"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "defective_snapshot"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "mixed",
+      "layers": [
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "counts",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

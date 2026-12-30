@@ -1,0 +1,157 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.pullups_reps_counter",
+  "version": "1.0.0",
+  "name": "引体向上计数方案",
+  "description": "基于姿态估计的引体向上计数，支持动作计数、姿势评估和错误动作告警，适用于健身房和体能训练",
+  "category": "sports",
+  "thumbnail": "/scene-packages/pullups_reps_counter/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "训练摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "ACTIVITY_ZONE",
+      "type": "polygon",
+      "name": "活动区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-pose",
+      "task": "pose"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "pose",
+        "enabled": true,
+        "params": {
+          "keypoint_thresh": 0.5
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "classes": [
+            0
+          ],
+          "min_conf": 0.5
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": false,
+          "draw_keypoints": true,
+          "draw_skeleton": true,
+          "keypoint_radius": 5,
+          "keypoint_thresh": 0.4
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_pullup_rep_count",
+      "name": "引体向上计数",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ACTIVITY_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "pullup_complete"
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "pullup_rep",
+            "message": "引体向上 +1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_pullup_form_alert",
+      "name": "动作不标准告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${ACTIVITY_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_action",
+        "operator": "eq",
+        "value": "pullup_bad_form"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "pullup_bad_form",
+            "message": "引体向上动作不标准，请保持核心收紧",
+            "severity": "info"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "focus",
+      "overlay_mode": "client",
+      "layers": [
+        {
+          "id": "kps",
+          "type": "skeleton",
+          "data_key": "keypoints",
+          "color": "#22d3ee"
+        },
+        {
+          "id": "bbox",
+          "type": "bbox",
+          "data_key": "detections"
+        }
+      ],
+      "decor": [
+        {
+          "id": "reps",
+          "kind": "readout",
+          "data_key": "class_counts",
+          "position": "top-right"
+        }
+      ]
+    }
+  }
+}

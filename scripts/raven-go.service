@@ -1,0 +1,22 @@
+[Unit]
+Description=raven-go Intelligent Video Analytics Platform
+After=network.target
+
+[Service]
+Type=simple
+User=raven
+Group=raven
+WorkingDirectory=/opt/raven
+Environment=LD_LIBRARY_PATH=/opt/raven/lib
+Environment=RAVEN_CONFIG=/opt/raven/configs/config.yaml
+# 端口占用守卫：8080 已被监听时拒绝启动，防止二次实例（bind 冲突 → shutdown →
+# "通道不可恢复错误"误报，见 scripts/start.sh 头部注释）。若配置修改了 server.port，
+# 需同步修改此处端口号。
+ExecStartPre=/bin/sh -c 'ss -ltn 2>/dev/null | grep -E "[:.]8080[[:space:]]" && { echo "raven-go: port 8080 already in use (another instance running?)" >&2; exit 1; }; netstat -an 2>/dev/null | grep -i listen | grep -E "[:.]8080[[:space:]]" && { echo "raven-go: port 8080 already in use (another instance running?)" >&2; exit 1; }; exit 0'
+ExecStart=/opt/raven/raven-go
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

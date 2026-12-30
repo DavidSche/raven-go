@@ -1,0 +1,99 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.patient_fall_detection",
+  "version": "1.0.0",
+  "name": "患者跌倒检测方案",
+  "description": "基于姿态估计的患者跌倒检测，支持跌倒告警和姿势分析，适用于医院和养老院安全监控",
+  "category": "medical",
+  "thumbnail": "/scene-packages/patient_fall_detection/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "病房摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "DETECT_ZONE",
+      "type": "polygon",
+      "name": "监控区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-pose-fall",
+      "task": "pose"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "pose",
+        "enabled": true
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_skeleton": true
+        }
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_fall_detected",
+      "name": "跌倒告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${DETECT_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "pose_angle",
+        "operator": "gt",
+        "value": 60
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "fall_detected",
+            "message": "检测到患者跌倒",
+            "severity": "critical"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "fall_snapshot"
+          }
+        }
+      ]
+    }
+  ]
+}

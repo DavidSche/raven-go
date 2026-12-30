@@ -1,0 +1,185 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.skier_ranking_using_depth_model",
+  "version": "1.0.0",
+  "name": "滑雪者排名方案",
+  "description": "基于 detect+depth 多模型协作的滑雪者排名，主检测模型定位滑雪者，depth 模型估算深度用于距离排序，适用于滑雪赛事计时和训练评估",
+  "category": "sports",
+  "thumbnail": "/scene-packages/skier_ranking_using_depth_model/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "雪场摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "TRACK_ZONE",
+      "type": "polygon",
+      "name": "赛道区域",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "FINISH_LINE",
+      "type": "line",
+      "name": "终点线",
+      "required": true,
+      "min_points": 2
+    }
+  ],
+  "required_models": [
+    {
+      "key": "detector",
+      "model_id": "yolo26m-sports",
+      "task": "detect"
+    },
+    {
+      "key": "depth_model",
+      "model_id": "yolo26m-depth",
+      "task": "depth"
+    }
+  ],
+  "pipeline_dag": {
+    "nodes": [
+      {
+        "id": "detect",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${detector}",
+        "mode": "full_frame",
+        "outputs": [
+          "DataDetections"
+        ]
+      },
+      {
+        "id": "depth",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${depth_model}",
+        "mode": "full_frame",
+        "outputs": [
+          "DataDepth"
+        ]
+      },
+      {
+        "id": "tracker",
+        "stage": "tracker",
+        "enabled": true
+      },
+      {
+        "id": "rule_engine",
+        "stage": "rule_engine",
+        "enabled": true
+      },
+      {
+        "id": "filter",
+        "stage": "filter",
+        "enabled": true,
+        "params": {
+          "classes": [
+            0
+          ],
+          "min_conf": 0.5
+        }
+      },
+      {
+        "id": "overlay",
+        "stage": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_track": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "id": "broadcast",
+        "stage": "broadcast",
+        "enabled": true
+      }
+    ],
+    "edges": [
+      {
+        "from": "detect",
+        "to": "tracker"
+      },
+      {
+        "from": "depth",
+        "to": "rule_engine",
+        "data_key": "DataDepth"
+      },
+      {
+        "from": "tracker",
+        "to": "rule_engine"
+      },
+      {
+        "from": "rule_engine",
+        "to": "filter"
+      },
+      {
+        "from": "filter",
+        "to": "overlay"
+      },
+      {
+        "from": "overlay",
+        "to": "broadcast"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_finish_crossing",
+      "name": "终点越线计时",
+      "enabled": true,
+      "trigger": {
+        "event": "cross_line",
+        "roi_refs": [
+          "${FINISH_LINE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "count",
+          "params": {
+            "event_type": "finish_crossing",
+            "message": "滑雪者到达终点"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_skier_ranking",
+      "name": "滑雪者排名",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${TRACK_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "person"
+      },
+      "then": [
+        {
+          "action": "tag",
+          "params": {
+            "event_type": "skier_ranking",
+            "message": "滑雪者排名更新"
+          }
+        }
+      ]
+    }
+  ]
+}

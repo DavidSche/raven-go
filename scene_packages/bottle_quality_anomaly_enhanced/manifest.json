@@ -1,0 +1,139 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.bottle_quality_anomaly_enhanced",
+  "version": "1.0.0",
+  "name": "瓶子质量异常增强演示",
+  "description": "使用已标定 PaDiM/EfficientAD RMP 的瓶子异常工程联调演示；仅覆盖图像级异常与热图，不替代 v1.0 detection-only 方案",
+  "category": "industrial",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "瓶子检测摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "INSPECT_ZONE",
+      "type": "polygon",
+      "name": "检测区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "anomaly_model",
+      "model_id": "padim-r18-256",
+      "task": "anomaly"
+    }
+  ],
+  "pipeline_dag": {
+    "nodes": [
+      {
+        "id": "anomaly_inference",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${anomaly_model}",
+        "mode": "full_frame",
+        "outputs": ["DataAnomaly"]
+      },
+      {
+        "id": "rule_engine",
+        "stage": "rule_engine",
+        "enabled": true,
+        "params": {
+          "consecutive_frames": 2,
+          "alert_cooldown_seconds": 30,
+          "recovery_frames": 1
+        }
+      },
+      {
+        "id": "filter",
+        "stage": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0,
+          "min_frames": 1,
+          "cooldown_ms": 0
+        }
+      },
+      {
+        "id": "anomaly_overlay",
+        "stage": "anomaly_overlay",
+        "enabled": true,
+        "params": {
+          "colormap": "jet",
+          "alpha": 0.4,
+          "max_map_pixels": 4096,
+          "only_anomalous": true
+        }
+      },
+      {
+        "id": "broadcast",
+        "stage": "broadcast",
+        "enabled": true
+      }
+    ],
+    "edges": [
+      { "from": "anomaly_inference", "to": "rule_engine", "data_key": "DataAnomaly" },
+      { "from": "rule_engine", "to": "filter" },
+      { "from": "filter", "to": "anomaly_overlay" },
+      { "from": "anomaly_overlay", "to": "broadcast" }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_bottle_anomaly_suspected",
+      "name": "瓶子未知异常疑似",
+      "enabled": true,
+      "trigger": {
+        "event": "anomaly"
+      },
+      "when": {
+        "all": []
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "bottle_anomaly_suspected",
+            "message": "检测到未知瓶体异常疑似，请复核",
+            "severity": "warning"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "bottle_anomaly_snapshot"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "video": {
+      "layout": "single",
+      "overlay_mode": "mixed",
+      "layers": [
+        {
+          "id": "anomaly_heatmap",
+          "type": "anomaly_heatmap",
+          "data_key": "anomaly_overlay",
+          "opacity": 0.4,
+          "color_map": "jet"
+        }
+      ],
+      "decor": [
+        {
+          "id": "anomaly_score",
+          "kind": "readout",
+          "data_key": "anomaly_overlay",
+          "position": "top-left",
+          "template": "Anomaly {:.3f}"
+        }
+      ]
+    }
+  }
+}

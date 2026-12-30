@@ -1,0 +1,149 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.traffic_topview_speed_analysis",
+  "version": "1.0.0",
+  "name": "俯视交通速度分析方案",
+  "description": "基于目标检测和跟踪的俯视交通速度分析，支持车辆速度估算和超速告警，适用于高空俯视监控场景",
+  "category": "traffic",
+  "thumbnail": "/scene-packages/traffic_topview_speed_analysis/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "俯视摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "SPEED_ZONE",
+      "type": "polygon",
+      "name": "测速区域",
+      "required": true,
+      "min_points": 3
+    },
+    {
+      "key": "CALIB_LINE",
+      "type": "line",
+      "name": "标定参考线",
+      "required": true,
+      "min_points": 2
+    }
+  ],
+  "required_models": [
+    {
+      "key": "primary_model",
+      "model_id": "yolo26m-traffic",
+      "task": "detect"
+    }
+  ],
+  "pipeline": {
+    "stages": [
+      {
+        "name": "tracker",
+        "enabled": true
+      },
+      {
+        "name": "speed_estimator",
+        "enabled": true,
+        "params": {
+          "roi_ref": "${SPEED_ZONE}",
+          "calib_ref": "${CALIB_LINE}",
+          "min_track_length": 5
+        }
+      },
+      {
+        "name": "rule_engine",
+        "enabled": true
+      },
+      {
+        "name": "filter",
+        "enabled": true,
+        "params": {
+          "classes": [
+            1,
+            2,
+            3,
+            5,
+            7
+          ],
+          "min_conf": 0.3
+        }
+      },
+      {
+        "name": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_track": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "name": "broadcast",
+        "enabled": true
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_speeding",
+      "name": "超速告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${SPEED_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "speed_kmh",
+        "operator": "gt",
+        "value": 60
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "speeding",
+            "message": "检测到超速车辆",
+            "severity": "warning"
+          }
+        },
+        {
+          "action": "snapshot",
+          "params": {
+            "event_type": "speeding_snapshot"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_severe_speeding",
+      "name": "严重超速告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${SPEED_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "speed_kmh",
+        "operator": "gt",
+        "value": 100
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "severe_speeding",
+            "message": "检测到严重超速车辆，请立即处理",
+            "severity": "critical"
+          }
+        }
+      ]
+    }
+  ]
+}

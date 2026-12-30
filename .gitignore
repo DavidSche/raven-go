@@ -1,32 +1,85 @@
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
-# Binaries for programs and plugins
+# ================================================================
+# .gitignore — 统一忽略策略（raven-go / raven-console 共用结构）
+# 分区：通用（两仓库一致）→ 语言/框架特定 → 项目特定
+# ================================================================
+
+# ── 通用：编辑器 / IDE ─────────────────────────────────────
+.idea/
+.vscode/
+!.vscode/extensions.json
+.trae/
+
+# ── 通用：操作系统 / 文件系统 ───────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── 通用：日志 ─────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── 通用：环境变量（.env.example 需提交）───────────────────
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# ── Go：二进制 / 插件 ──────────────────────────────────────
 *.exe
 *.exe~
 *.dll
 *.so
 *.dylib
 
-# Test binary, built with `go test -c`
+# ── Go：测试二进制 ────────────────────────────────────────
 *.test
 
-# Code coverage profiles and other test artifacts
+# ── Go：覆盖率产物（coverage.* 不匹配 coverage_test.go）──
 *.out
 coverage.*
 *.coverprofile
 profile.cov
 
-# Dependency directories (remove the comment below to include it)
+# ── Go：依赖目录 / 工作区 ─────────────────────────────────
 # vendor/
-
-# Go workspace file
 go.work
 go.work.sum
 
-# env file
-.env
+# ── 项目：运行时数据与依赖（config.yaml 引用）──────────────
+data/
+models
+!internal/inference/models/
+!internal/inference/models/**
+lib/ffmpeg-2026-04-19/
+lib/*.h
 
-# Editor/IDE
-# .idea/
-# .vscode/
+# 真实场景演示脚本运行时产物（scripts/demo/）
+scripts/demo/.demo-admin-pass
+scripts/demo/.demo-env
+scripts/demo/.demo-server.pid
+scripts/demo/.demo-server.log
+scripts/demo/.demo-status
+scripts/demo/.demo-status.body
+scripts/demo/.demo-config.yaml
+scripts/demo/.demo-media/
+scripts/demo/.demo-cfg/
+raven-go-demo.exe
+data/raven-demo.db
+data/raven-demo.db-*
+logs/raven-demo.log*
+# 第三方参考代码 / 本机 AI 技能（不提交）
+# 第三方参考代码（go-rknnlite-master 等），不提交
+ref/
+# 本机 AI 开发技能（npx skills），不提交
+.agents/
+
+# 本机临时产物 / 开发自签证书（不提交）
+.tmp-promo-demo/
+temp-apply-test/
+auto.crt
+auto.key
+nul

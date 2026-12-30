@@ -1,0 +1,188 @@
+{
+  "schema_version": "2.0",
+  "pkg_id": "com.raven.scene.plant_weed_detection",
+  "version": "1.0.0",
+  "name": "植物杂草检测方案",
+  "description": "基于 detect+seg 多模型协作的植物杂草检测，主检测模型定位植物和杂草，seg 模型分割杂草区域用于精准除草，适用于智慧农业",
+  "category": "agriculture",
+  "thumbnail": "/scene-packages/plant_weed_detection/thumb.png",
+  "required_channels": [
+    {
+      "key": "PRIMARY_CAM",
+      "name": "农田摄像头",
+      "required": true,
+      "is_primary": true
+    }
+  ],
+  "required_spatial_assets": [
+    {
+      "key": "FIELD_ZONE",
+      "type": "polygon",
+      "name": "农田区域",
+      "required": true,
+      "min_points": 3
+    }
+  ],
+  "required_models": [
+    {
+      "key": "detector",
+      "model_id": "yolo26m-plant",
+      "task": "detect"
+    },
+    {
+      "key": "seg_model",
+      "model_id": "yolo26m-seg",
+      "task": "seg"
+    }
+  ],
+  "pipeline_dag": {
+    "nodes": [
+      {
+        "id": "detect",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${detector}",
+        "mode": "full_frame",
+        "outputs": [
+          "DataDetections"
+        ]
+      },
+      {
+        "id": "segmentation",
+        "stage": "inferencer",
+        "enabled": true,
+        "model_key": "${seg_model}",
+        "mode": "roi_crop",
+        "inputs": {
+          "detections": "detect.DataDetections"
+        },
+        "outputs": [
+          "DataMasks"
+        ]
+      },
+      {
+        "id": "tracker",
+        "stage": "tracker",
+        "enabled": true
+      },
+      {
+        "id": "rule_engine",
+        "stage": "rule_engine",
+        "enabled": true
+      },
+      {
+        "id": "filter",
+        "stage": "filter",
+        "enabled": true,
+        "params": {
+          "min_conf": 0.35
+        }
+      },
+      {
+        "id": "overlay",
+        "stage": "overlay",
+        "enabled": true,
+        "params": {
+          "draw_bbox": true,
+          "draw_label": true,
+          "draw_mask": true,
+          "line_thickness": 2
+        }
+      },
+      {
+        "id": "broadcast",
+        "stage": "broadcast",
+        "enabled": true
+      }
+    ],
+    "edges": [
+      {
+        "from": "detect",
+        "to": "segmentation",
+        "data_key": "DataDetections"
+      },
+      {
+        "from": "detect",
+        "to": "tracker"
+      },
+      {
+        "from": "segmentation",
+        "to": "rule_engine",
+        "data_key": "DataMasks"
+      },
+      {
+        "from": "tracker",
+        "to": "rule_engine"
+      },
+      {
+        "from": "rule_engine",
+        "to": "filter"
+      },
+      {
+        "from": "filter",
+        "to": "overlay"
+      },
+      {
+        "from": "overlay",
+        "to": "broadcast"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "rule_weed_detected",
+      "name": "杂草检测告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${FIELD_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class",
+        "operator": "eq",
+        "value": "weed"
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "weed_detected",
+            "message": "检测到杂草，建议除草",
+            "severity": "info"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rule_weed_density_alert",
+      "name": "杂草密度告警",
+      "enabled": true,
+      "trigger": {
+        "event": "enter_region",
+        "roi_refs": [
+          "${FIELD_ZONE}"
+        ]
+      },
+      "when": {
+        "fact": "class_count",
+        "operator": "gt",
+        "value": {
+          "class": "weed",
+          "threshold": 20
+        }
+      },
+      "then": [
+        {
+          "action": "alert",
+          "params": {
+            "event_type": "weed_density_high",
+            "message": "杂草密度过高，请尽快除草",
+            "severity": "warning"
+          }
+        }
+      ]
+    }
+  ]
+}
