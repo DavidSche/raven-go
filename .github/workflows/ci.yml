@@ -41,11 +41,11 @@ jobs:
     env:
       CGO_ENABLED: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: raven-go
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: DavidSche/raven-onnxruntime
           path: raven-onnxruntime
@@ -66,11 +66,11 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: raven-go
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: DavidSche/raven-onnxruntime
           path: raven-onnxruntime
@@ -99,11 +99,11 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: raven-go
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: DavidSche/raven-onnxruntime
           path: raven-onnxruntime
@@ -137,11 +137,11 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: raven-go
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: DavidSche/raven-onnxruntime
           path: raven-onnxruntime
@@ -173,7 +173,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: raven-go
 
@@ -194,11 +194,11 @@ jobs:
     needs: [build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: raven-go
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: DavidSche/raven-console
           path: raven-console
