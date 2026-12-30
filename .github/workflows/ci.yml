@@ -51,7 +51,7 @@ jobs:
           path: raven-onnxruntime
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: raven-go/go.mod
           cache-dependency-path: raven-go/go.sum
@@ -76,7 +76,7 @@ jobs:
           path: raven-onnxruntime
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: raven-go/go.mod
           cache-dependency-path: raven-go/go.sum
@@ -109,7 +109,7 @@ jobs:
           path: raven-onnxruntime
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: raven-go/go.mod
           cache-dependency-path: raven-go/go.sum
@@ -147,7 +147,7 @@ jobs:
           path: raven-onnxruntime
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: raven-go/go.mod
           cache-dependency-path: raven-go/go.sum
