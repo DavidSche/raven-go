@@ -73,6 +73,7 @@ func newYolov11SegPredictor(cfg *config.ModelConfig) (vision.Predictor, error) {
 	segCfg.NumThreads = cfg.NumThreads
 	segCfg.ConfThreshold = cfg.ConfThreshold
 	segCfg.IOUThreshold = cfg.IOUThreshold
+	segCfg.MaskThreshold = resolveSegMaskThreshold(cfg, segCfg.MaskThreshold)
 	segCfg.InputSize = cfg.InputSize
 	segCfg.NumClasses = cfg.NumClasses
 	segCfg.ApiVersion = inference.ResolveApiVersion(cfg)

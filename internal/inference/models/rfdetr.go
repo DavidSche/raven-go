@@ -110,7 +110,7 @@ func newRfdetrSegPredictor(cfg *config.ModelConfig) (vision.Predictor, error) {
 	segCfg.NumThreads = cfg.NumThreads
 	segCfg.ConfThreshold = cfg.ConfThreshold
 	segCfg.IOUThreshold = cfg.IOUThreshold
-	segCfg.MaskThreshold = 0.5
+	segCfg.MaskThreshold = resolveSegMaskThreshold(cfg, segCfg.MaskThreshold)
 	segCfg.InputSize = cfg.InputSize
 	segCfg.NumClasses = cfg.NumClasses
 	segCfg.DynamicBatch = cfg.DynamicBatch

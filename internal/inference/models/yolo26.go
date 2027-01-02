@@ -90,9 +90,7 @@ func newYolo26SegPredictor(cfg *config.ModelConfig) (vision.Predictor, error) {
 	segCfg.NumThreads = cfg.NumThreads
 	segCfg.ConfThreshold = cfg.ConfThreshold
 	segCfg.IOUThreshold = cfg.IOUThreshold
-	if cfg.MaskThreshold > 0 {
-		segCfg.MaskThreshold = cfg.MaskThreshold
-	}
+	segCfg.MaskThreshold = resolveSegMaskThreshold(cfg, segCfg.MaskThreshold)
 	segCfg.InputSize = cfg.InputSize
 	segCfg.NumClasses = cfg.NumClasses
 	segCfg.ApiVersion = inference.ResolveApiVersion(cfg)

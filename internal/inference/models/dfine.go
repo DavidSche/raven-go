@@ -124,7 +124,7 @@ func newDfineSegPredictor(cfg *config.ModelConfig) (vision.Predictor, error) {
 	segCfg.UseCoreML = inference.ResolveUseCoreML(cfg)
 	segCfg.NumThreads = cfg.NumThreads
 	segCfg.ConfThreshold = cfg.ConfThreshold
-	segCfg.MaskThreshold = 0.5
+	segCfg.MaskThreshold = resolveSegMaskThreshold(cfg, segCfg.MaskThreshold)
 	segCfg.InputSize = cfg.InputSize
 	segCfg.NumClasses = cfg.NumClasses
 	segCfg.DynamicBatch = cfg.DynamicBatch

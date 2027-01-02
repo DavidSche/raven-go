@@ -8,6 +8,7 @@ import (
 	"github.com/DavidSche/raven-onnxruntime/vision"
 	"github.com/DavidSche/raven-onnxruntime/vision/yolo26"
 
+	"github.com/DavidSche/raven-go/internal/config"
 	"github.com/DavidSche/raven-go/internal/inference"
 )
 
@@ -717,5 +718,27 @@ func TestDepthMetas_AreRegistered(t *testing.T) {
 	}
 	if !foundDepth {
 		t.Error("no depth model found in RegisteredModelMetas")
+	}
+}
+
+func TestResolveSegMaskThreshold(t *testing.T) {
+	t.Parallel()
+	const fallback float32 = 0.5
+	tests := []struct {
+		name string
+		cfg  *config.ModelConfig
+		want float32
+	}{
+		{name: "nil config uses engine default", cfg: nil, want: fallback},
+		{name: "zero unset uses engine default", cfg: &config.ModelConfig{}, want: fallback},
+		{name: "configured threshold overrides default", cfg: &config.ModelConfig{MaskThreshold: 0.35}, want: 0.35},
+		{name: "configured one overrides default", cfg: &config.ModelConfig{MaskThreshold: 1}, want: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := resolveSegMaskThreshold(tt.cfg, fallback); got != tt.want {
+				t.Fatalf("resolveSegMaskThreshold() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
